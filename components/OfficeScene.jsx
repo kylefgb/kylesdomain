@@ -68,6 +68,33 @@ function buildOffice(scene){
   box(room,14.65,.22,.53,1.6,2.19,-7.63,C.darkWood);
   for(let side of [-1,1]){let xx=1.6+side*7.25;for(let i=0;i<5;i++)box(room,.19,3.25,.13,xx-side*i*.16,3.85,-7.49,i%2?0xb9b69a:0xd8d2b6)}
   box(room,15.7,.12,.12,1.6,5.48,-7.55,0x555d4d);
+  // Four-sided virtual room. Near walls hide; matching far walls appear at every orbit angle.
+  // South and east are separate cutaway groups and never change navigation bounds.
+  const southWall=group(room),eastWall=group(room);
+  southWall.name='South exterior cutaway';eastWall.name='East exterior cutaway';
+  box(southWall,22.7,5.9,.28,0,3.02,8.15,C.wall,{shadow:false});
+  box(southWall,22.8,.15,.43,0,6.04,8.12,0xf7f8f5,{shadow:false});
+  box(southWall,22.5,.28,.18,0,.29,7.97,C.darkWood,{shadow:false});
+  // Employee lounge windows; conferencing side has a smaller opaque accent panel.
+  box(southWall,12.8,3.25,.15,3.99,3.83,7.94,0x849b98,{shadow:false});
+  const southSky=box(southWall,12.44,2.91,.08,3.99,3.83,7.83,0x89c9d9,{shadow:false,material:new THREE.MeshStandardMaterial({color:0x89c9d9,emissive:0x76b7cb,emissiveIntensity:.22,roughness:.8})});
+  for(let j=0;j<=5;j++)box(southWall,.12,3.14,.18,-2.29+j*2.51,3.83,7.76,0xe9eeea,{shadow:false});
+  box(southWall,12.60,.12,.27,3.99,2.21,7.76,0xe9eeea,{shadow:false});box(southWall,12.60,.12,.23,3.99,5.44,7.76,0xe9eeea,{shadow:false});
+  for(let j=0;j<11;j++){const ht=.22+(j*7%4)*.18;box(southWall,.84,ht,.028,-1.85+j*1.12,2.38+ht/2,7.77,j%2?0x9fbac1:0xa7c7cd,{shadow:false});}
+  // Meeting side panel with original geometric art and wall molding.
+  box(southWall,4.3,1.72,.08,-6.74,4.17,7.94,0x597579,{shadow:false});
+  box(southWall,4.10,1.52,.055,-6.74,4.17,7.86,0xe9dbc5,{shadow:false});
+  for(let j=0;j<6;j++){const h=.43+(j*7%4)*.25;box(southWall,.48,h,.04,-8.29+j*.61,3.48+h/2,7.81,[0x64898f,0x466b73,0xb78d74][j%3],{shadow:false});}
+  // East wall with large segmented windows facing the open employee workspace.
+  box(eastWall,.28,5.9,16.35,11.2,3.02,0,C.wall,{shadow:false});
+  box(eastWall,.43,.15,16.5,11.2,6.04,0,0xf7f8f5,{shadow:false});
+  box(eastWall,.18,.28,16.3,10.99,.29,0,C.darkWood,{shadow:false});
+  box(eastWall,.15,3.25,12.3,10.98,3.83,-.2,0x849b98,{shadow:false});
+  const eastSky=box(eastWall,.08,2.91,11.96,10.86,3.83,-.2,0x89c9d9,{shadow:false,material:new THREE.MeshStandardMaterial({color:0x89c9d9,emissive:0x76b7cb,emissiveIntensity:.22,roughness:.8})});
+  for(let j=0;j<=5;j++)box(eastWall,.18,3.14,.12,10.80,3.83,-6.2+j*2.4,0xe9eeea,{shadow:false});
+  box(eastWall,.28,.12,12.20,10.79,2.21,-.2,0xe9eeea,{shadow:false});box(eastWall,.21,.12,12.20,10.79,5.44,-.2,0xe9eeea,{shadow:false});
+  for(let j=0;j<11;j++){const ht=.22+(j*5%4)*.18;box(eastWall,.028,ht,.84,10.80,2.38+ht/2,-5.76+j*1.10,j%2?0x9fbac1:0xa7c7cd,{shadow:false});}
+  southWall.visible=false;eastWall.visible=false;
   // White-framed glass divider with an unobstructed doorway.
   const glassMat=new THREE.MeshPhysicalMaterial({color:0x9acbd1,transparent:true,opacity:.22,roughness:.22,metalness:0,depthWrite:false,side:THREE.DoubleSide});
   for(const [z,len] of GLASS_SECTIONS){
@@ -313,7 +340,7 @@ function buildOffice(scene){
   const people=TEAM.map(character);
   const wallBack=room.children.filter(o=>o.position.z < -7.30&&o.position.y>=.18);
   const wallLeft=room.children.filter(o=>o.position.x < -10.60&&o.position.y>=.18);
-  return {people,sky,room,loungeShade,lights,shades,hourHand,minuteHand,secondHand,wallBack,wallLeft,morningPatches};
+  return {people,sky,room,loungeShade,lights,shades,hourHand,minuteHand,secondHand,wallBack,wallLeft,southWall,eastWall,southSky,eastSky,morningPatches};
 }
 
 export default function OfficeScene({agents,connection,selected,onSelect,dark,command}){
@@ -359,6 +386,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         sun.color.lerp(new THREE.Color(dark?0x8aa8cc:0xffc783),.075);
         sceneData.sky.material.color.lerp(new THREE.Color(dark?0x19394e:0x91d0df),.075);
         sceneData.sky.material.emissiveIntensity=dark?.04:.22;sceneData.morningPatches.visible=!dark;
+        for(const pane of [sceneData.southSky,sceneData.eastSky]){pane.material.color.copy(sceneData.sky.material.color);pane.material.emissiveIntensity=sceneData.sky.material.emissiveIntensity;}
         fill.intensity=dark?.13:.38;
         ambient.color.lerp(new THREE.Color(dark?0x7595b4:0xffd6a1),.075);
         for(const {light,power} of sceneData.lights)light.intensity=dark?power:0;
@@ -367,6 +395,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         controls.update();camera.updateMatrixWorld();
         for(const o of sceneData.wallBack)o.visible=camera.position.z>=-1;
         for(const o of sceneData.wallLeft)o.visible=camera.position.x>=-1;
+        sceneData.southWall.visible=camera.position.z<-1;sceneData.eastWall.visible=camera.position.x<-1;
         const blend=1-Math.exp(-dt*6);
         const availableFlags=sceneData.people.map(p=>live&&!reduced.matches&&isAvailable(agents.find(a=>a.agent_id===p.team.agent_id)?.status));
         availableFlags.forEach((available,i)=>{if(!available)breaks.delete(i);else if(!breaks.has(i))breaks.set(i,t);});
