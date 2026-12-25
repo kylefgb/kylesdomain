@@ -34,7 +34,7 @@ function createOfficeLightField(sceneData){
   const tex=new THREE.Data3DTexture(data,nx,ny,nz);
   tex.format=THREE.RGBAFormat;tex.type=THREE.UnsignedByteType;tex.minFilter=tex.magFilter=THREE.LinearFilter;tex.unpackAlignment=1;tex.needsUpdate=true;
   const enabled={value:0},lightMap={value:tex},min={value:lo},inv={value:new THREE.Vector3(1/(hi.x-lo.x),1/(hi.y-lo.y),1/(hi.z-lo.z))};
-  const materials=new Set();sceneData.room.traverse(o=>{if(o.isMesh&&(o.material?.isMeshStandardMaterial||o.material?.isMeshLambertMaterial))materials.add(o.material);});
+  const materials=new Set();sceneData.room.traverse(o=>{if(o.isMesh&&o.material?.isMeshLambertMaterial)materials.add(o.material);});
   for(const mat of materials){
     mat.onBeforeCompile=shader=>{
       if(mat.userData.officeAtlas)addSurfaceShader(shader,mat.userData.officeAtlas);
@@ -130,7 +130,7 @@ function buildOffice(scene){
   }
   const room=group(scene),lights=[];
   function softLight(parent,color,x,y,z,power,range){const l=new THREE.Object3D();l.name='Baked light source';l.color=new THREE.Color(color);l.intensity=0;l.distance=range;l.position.set(x,y,z);parent.add(l);lights.push({light:l,power});return l;}
-  function lampShade(color,emissive){return new THREE.MeshStandardMaterial({color,emissive,emissiveIntensity:0,roughness:.5});}
+  function lampShade(color,emissive){return new THREE.MeshLambertMaterial({color,emissive,emissiveIntensity:0});}
   const shades=[];
   function accent(parent,x,y,z,w,power,range){
     const housing=box(parent,w,.12,.22,x,y,z,0x536461,{shadow:false});
@@ -211,7 +211,7 @@ function buildOffice(scene){
     box(frame,1.52,2.44,.05,0,0,.087,0xeaddc7,{shadow:false});
     const canvas=document.createElement('canvas');canvas.width=400;canvas.height=610;drawTeamPortrait(canvas,person,i);
     const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
-    const picture=new THREE.Mesh(new THREE.PlaneGeometry(1.38,2.21),new THREE.MeshStandardMaterial({map:texture,roughness:.88,metalness:0}));
+    const picture=new THREE.Mesh(new THREE.PlaneGeometry(1.38,2.21),new THREE.MeshLambertMaterial({map:texture}));
     picture.position.z=.124;frame.add(picture);
     accent(frame,0,1.46,.30,1.07,0,0);
     // Broad warm gallery wash, with soft bounced fill across the whole portrait.
@@ -220,13 +220,18 @@ function buildOffice(scene){
   });
   southWall.visible=false;eastWall.visible=false;
   // White-framed glass divider with an unobstructed doorway.
-  const glassMat=new THREE.MeshPhysicalMaterial({color:0x9acbd1,transparent:true,opacity:.22,roughness:.22,metalness:0,depthWrite:false,side:THREE.DoubleSide});
+  // All panes lie in the same plane. A single unlit tinted mask preserves the
+  // clear view through the partition without PBR, reflections, back-face
+  // overdraw or one draw call per pane. The existing frames define the glass.
+  const glassMat=new THREE.MeshBasicMaterial({color:0xa6c6ca,transparent:true,opacity:.21,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true});
+  const panes=[];
   for(const [z,len] of GLASS_SECTIONS){
     const panels=Math.ceil(len/1.55),pw=len/panels;
-    for(let n=0;n<panels;n++){const zz=z-len/2+pw*(n+.5);box(room,.055,3.70,pw-.06,PARTITION_X,2.05,zz,0x92cbd3,{material:glassMat,shadow:false,receive:false});}
+    for(let n=0;n<panels;n++){const zz=z-len/2+pw*(n+.5),pane=new THREE.PlaneGeometry(pw-.06,3.70);pane.rotateY(Math.PI/2);pane.translate(PARTITION_X,2.05,zz);panes.push(pane);}
     for(let n=0;n<=panels;n++)box(room,.14,3.94,.10,PARTITION_X,2.10,z-len/2+pw*n,0xf3f6f3,{shadow:false});
     box(room,.19,.13,len,PARTITION_X,.21,z,0xe6ece7);box(room,.19,.13,len,PARTITION_X,4.05,z,0xe6ece7);
   }
+  const dividerGlass=new THREE.Mesh(mergeGeometries(panes),glassMat);dividerGlass.name='Single-pass matte glass partition';room.add(dividerGlass);for(const pane of panes)pane.dispose();
   // A neat glass doorway header; no collision plane across the passage.
   box(room,.19,.17,3.0,PARTITION_X,4.05,-.18,0xe6ece7);
   // Exposed painted brick feature wall.
@@ -425,9 +430,8 @@ function buildOffice(scene){
   box(kitchen,1.94,1.35,1.10,0,.8,0,0x9ba98c);
   box(kitchen,1.96,.16,1.15,0,1.54,0,0xeaddc3,{surface:SURFACE.stone,strength:.65});
   for(const xx of [-.46,.46]){box(kitchen,.87,.96,.06,xx,.81,.57,0xb7c2a5);box(kitchen,.25,.055,.075,xx,1.16,.63,0x647764);}
-  // Brushed metal microwave, inset reflective glass, separate keypad, display and vents.
-  const steel=new THREE.MeshStandardMaterial({color:0xa6afae,metalness:.38,roughness:.37});
-  const glass=new THREE.MeshStandardMaterial({color:0x182b30,metalness:.12,roughness:.16});
+  // Diffuse brushed-metal finish and an inset tinted door; fixed highlight strip.
+  const steel=mat(0x969fa0),glass=mat(0x17292e);
   box(kitchen,.84,.57,.67,-.47,1.91,-.12,0x9fa9a6,{material:steel});
   box(kitchen,.64,.43,.048,-.55,1.91,.235,0x39494b);
   box(kitchen,.53,.34,.026,-.57,1.91,.266,0x13272d,{material:glass});
@@ -468,11 +472,11 @@ function buildOffice(scene){
   for(let j=0;j<5;j++)box(water,.46,.012,.024,0,.924,.35+j*.07,0x526c66);
   for(let j=0;j<2;j++){const xx=j?.16:-.16;box(water,.14,.12,.15,xx,1.42,.48,j?0x5f99c0:0xca746b);box(water,.07,.15,.085,xx,1.29,.49,0xb7c9c2);}
   box(water,.55,.36,.07,0,.54,.44,0xd0d9cd);box(water,.25,.045,.07,0,.67,.49,0x82978a);
-  const jugMat=new THREE.MeshStandardMaterial({color:0x82c5d9,roughness:.15,transparent:true,opacity:.78,metalness:.04});
+  const jugMat=new THREE.MeshLambertMaterial({color:0x82c5d9,transparent:true,opacity:.78,depthWrite:false});
   const jug=new THREE.Mesh(new THREE.CylinderGeometry(.28,.31,.65,24),jugMat);jug.position.set(0,2.13,0);water.add(jug);
   const shoulders=new THREE.Mesh(new THREE.SphereGeometry(.30,20,10),jugMat);shoulders.scale.set(1,.48,1);shoulders.position.set(0,2.46,0);water.add(shoulders);
   cylinder(water,.105,.12,.15,0,1.74,0,0x6d9eab);
-  for(let j=0;j<3;j++){const band=new THREE.Mesh(new THREE.TorusGeometry(.297,.015,6,24),new THREE.MeshStandardMaterial({color:0xa9dce6,transparent:true,opacity:.75}));band.rotation.x=Math.PI/2;band.position.set(0,1.93+j*.18,0);water.add(band);}
+  for(let j=0;j<3;j++){const band=new THREE.Mesh(new THREE.TorusGeometry(.297,.015,6,20),mat(0xa9dce6));band.rotation.x=Math.PI/2;band.position.set(0,1.93+j*.18,0);water.add(band);}
   cylinder(water,.10,.08,.14,.29,1.77,.24,0xf8f2e1);
   // Water stream is visible only while a teammate fills a cup.
   const waterFlow=group(water,-.16,1.22,.52);waterFlow.visible=false;
@@ -823,7 +827,7 @@ function buildOffice(scene){
     if(!movable&&!o.material.transparent&&!dynamicMaps.has(o.material.map))o.layers.set(1);
   });
 
-  return {horse,horseHead,horseLegs,treeGlow,wallStrings,surfaceAtlas,staticSaved,people,visitor,visitorFixtures,sky,cityPortal,room,loungeShade,lights,shades,hourHand,minuteHand,secondHand,wallBack,wallLeft,southWall,eastWall,wallDisplays,morningPatches,portraitMaterials,portraitLights,fridge,fridgeDoor,steam,waterFlow,trash,trashLid,tvCanvas,tvTex,tvLight};
+  return {horse,horseHead,horseLegs,treeGlow,wallStrings,surfaceAtlas,staticSaved,dividerGlass,glassPanes:panes.length,people,visitor,visitorFixtures,sky,cityPortal,room,loungeShade,lights,shades,hourHand,minuteHand,secondHand,wallBack,wallLeft,southWall,eastWall,wallDisplays,morningPatches,portraitMaterials,portraitLights,fridge,fridgeDoor,steam,waterFlow,trash,trashLid,tvCanvas,tvTex,tvLight};
 }
 
 export default function OfficeScene({agents,connection,selected,onSelect,dark,command,meeting,visitorMode,visitorCommand,visitorHeld}){
@@ -925,7 +929,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
       // Expose only non-sensitive diagnostic metrics for deterministic browser QA.
       renderer.domElement.dataset.actorShadows='continuous';
       function setPerformanceMode(value){if(performanceMode===value)return;performanceMode=value;lastPerformanceSwitch=performance.now()/1000;renderer.domElement.dataset.quality=value?'performance':'quality';}
-      renderer.domElement.dataset.quality='quality';renderer.domElement.dataset.staticDrawsSaved=String(sceneData.staticSaved||0);
+      renderer.domElement.dataset.quality='quality';renderer.domElement.dataset.staticDrawsSaved=String(sceneData.staticSaved||0);renderer.domElement.dataset.glassPanes=String(sceneData.glassPanes);renderer.domElement.dataset.glassDrawCalls='1';renderer.domElement.dataset.reflectionMode='matte';
       const colorDay=new THREE.Color(0xe2c8a6),colorNight=new THREE.Color(0x162831),sunDay=new THREE.Color(0xffc783),sunNight=new THREE.Color(0x8aa8cc),ambDay=new THREE.Color(0xffd6a1),ambNight=new THREE.Color(0x7595b4);
       const footScratch=new THREE.Vector3(),destination=new THREE.Vector3(),elbowScratch=new THREE.Vector3(),segmentScratch=new THREE.Vector3(),axisY=new THREE.Vector3(0,1,0),inverseBody=new THREE.Matrix4();let clockSecond=-1,boardMinute=-1,boardAgents=null,boardConnection='',boardStamp='';
       const putLabel=(label,point)=>{const transform=`translate3d(${((point.x*.5+.5)*hostW).toFixed(1)}px,${((-point.y*.5+.5)*hostH).toFixed(1)}px,0) translate(-50%,-50%)`;if(label.style.transform!==transform)label.style.transform=transform;const visible=point.z<1&&Math.abs(point.x)<1.1&&Math.abs(point.y)<1.1?'visible':'hidden';if(label.style.visibility!==visible)label.style.visibility=visible;};
@@ -939,7 +943,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         ambient.intensity=dark?.43:1.35;
         sun.intensity=dark?.17:2.55;
         sun.color.copy(dark?sunNight:sunDay);
-        sceneData.morningPatches.visible=!dark;
+        sceneData.morningPatches.visible=!dark;sceneData.dividerGlass.material.color.setHex(dark?0x3a565e:0xa6c6ca);sceneData.dividerGlass.material.opacity=dark?.18:.21;
 
         fill.intensity=dark?.20:.38;
         ambient.color.copy(dark?ambNight:ambDay);
