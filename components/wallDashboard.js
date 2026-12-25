@@ -49,3 +49,27 @@ export function drawWallDashboard(canvas,kind,agents,connection){
   text(ctx,'KYLE’S DOMAIN  ·  Status updates in real time; office animations are illustrative.',31,438,18,colors.muted,500,1260);
  }
 }
+
+// Original illustrated employee portraits: deliberately static artwork, not live status.
+export function drawTeamPortrait(canvas,person,i){
+ const c=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
+ const skin=['#c68c68','#dba577','#dca47a','#d1a07c','#c88c65','#e1b38a'][i],hair=['#292c2a','#513a29','#4b2731','#9b5934','#212e37','#74533d'][i];
+ const bg=c.createLinearGradient(0,0,W,H);bg.addColorStop(0,'#f1e8d7');bg.addColorStop(1,person.theme);c.fillStyle=bg;c.fillRect(0,0,W,H);
+ c.strokeStyle='#faf0d8';c.lineWidth=7;c.strokeRect(13,13,W-26,H-26);
+ const ellipse=(x,y,rx,ry,fill)=>{c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fillStyle=fill;c.fill();};
+ const path=(fill,fn)=>{c.beginPath();fn(c);c.closePath();c.fillStyle=fill;c.fill();};
+ ellipse(200,235,157,157,'#f5ecdd88');
+ path(person.theme,q=>{q.moveTo(65,490);q.quadraticCurveTo(57,350,150,340);q.lineTo(250,340);q.quadraticCurveTo(340,350,340,490)});
+ c.fillStyle=skin;c.fillRect(176,306,48,54);ellipse(200,353,32,13,skin);
+ if(i===2){ellipse(200,246,98,129,hair);}if(i===4){ellipse(269,272,37,86,hair);}if(i===5){ellipse(200,122,53,45,hair);}
+ ellipse(200,243,77,101,skin);ellipse(121,246,14,23,skin);ellipse(279,246,14,23,skin);
+ path(hair,q=>{q.moveTo(122,243);q.quadraticCurveTo(91,135,174,128);q.quadraticCurveTo(267,107,284,215);q.lineTo(264,237);q.quadraticCurveTo(231,173,180,184);q.lineTo(132,227)});
+ if(i===1||i===3){ellipse(179,149,66,28,hair);if(i===3)ellipse(221,129,38,23,hair);}
+ for(const x of [169,231]){ellipse(x,245,6,8,'#2d3331');ellipse(x+2,242,1.8,2.3,'#fff4da');}
+ c.strokeStyle='#8e574c';c.lineWidth=3;c.beginPath();c.moveTo(185,288);c.quadraticCurveTo(200,299,215,288);c.stroke();
+ if(i===0||i===4){c.strokeStyle='#394846';c.lineWidth=5;for(const x of [169,231]){c.beginPath();c.roundRect(x-23,230,46,31,7);c.stroke();}c.beginPath();c.moveTo(192,244);c.lineTo(208,244);c.stroke();}
+ if(i===0){path('#394846',q=>{q.moveTo(155,342);q.lineTo(200,440);q.lineTo(245,342);q.lineTo(275,374);q.lineTo(230,485);q.lineTo(170,485);q.lineTo(127,374)});path('#e7b67c',q=>{q.moveTo(194,355);q.lineTo(206,355);q.lineTo(215,425);q.lineTo(200,445);q.lineTo(185,425)});}
+ c.fillStyle='#f4eadb';c.fillRect(20,494,W-40,96);
+ c.textAlign='center';text(c,person.display_name,W/2,544,39,'#303d3c',800);text(c,'KYLE’S DOMAIN',W/2,570,14,'#7b7768',700);
+ c.textAlign='left';
+}

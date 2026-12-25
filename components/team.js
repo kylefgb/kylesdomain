@@ -2,9 +2,9 @@ export const TEAM = [
   {agent_id:'jonatan',display_name:'Jonatan',gender:'Male',style:'executive',role:'Office manager',theme:'#dfad7c',job:'Coordinates the team',spot:'lounge'},
   {agent_id:'official',display_name:'Atlas',gender:'Male',style:'swept',role:'Official sources',theme:'#63a6a4',job:'Verifies first-party information',spot:'coffee'},
   {agent_id:'social',display_name:'Mira',gender:'Female',style:'bob',role:'Social updates',theme:'#cb86a2',job:'Tracks public announcements',spot:'water'},
-  {agent_id:'compare',display_name:'Compass',gender:'Male',style:'quiff',role:'Data comparison',theme:'#e8b66d',job:'Reconciles current information',spot:'books'},
-  {agent_id:'plan',display_name:'Nova',gender:'Female',style:'ponytail',role:'Edit planning',theme:'#8eb1db',job:'Prepares exact changes',spot:'table'},
-  {agent_id:'qa',display_name:'Sage',gender:'Female',style:'bun',role:'Quality assurance',theme:'#9fac7f',job:'Checks formats and outcomes',spot:'plant'}
+  {agent_id:'compare',display_name:'Compass',gender:'Male',style:'quiff',role:'Pamasahe research',theme:'#e8b66d',job:'Researches and verifies Pamasahe routes',spot:'books'},
+  {agent_id:'plan',display_name:'Nova',gender:'Female',style:'ponytail',role:'Pamasahe QA and publishing',theme:'#8eb1db',job:'Checks and publishes route updates',spot:'nap'},
+  {agent_id:'qa',display_name:'Sage',gender:'Female',style:'bun',role:'Pamasahe route editing',theme:'#9fac7f',job:'Edits Pamasahe schedules and fares',spot:'plant'}
 ];
 export const STATUS = {
   working:{label:'Working',color:'#7ddcaa'},reviewing:{label:'Reviewing',color:'#f3c170'},
@@ -67,7 +67,7 @@ export function socialVisit(t,available,breaks,state,idle=available,positions=[]
     }
   }
   if(!state.game&&!state.visit&&t>=state.gameNext){
-    const ready=idle.flatMap((ok,i)=>ok&&available[i]&&near(positions[i],HOME_SEATS[i])?[i]:[]);
+    const ready=idle.flatMap((ok,i)=>i!==4&&ok&&available[i]&&near(positions[i],HOME_SEATS[i])?[i]:[]);
     const chance=state.gameRound===0||Math.sin(t*1.23+state.gameRound*3.7)>.0;
     if(ready.length>=2&&chance){const pair=[ready[state.gameRound%ready.length],ready[(state.gameRound+1)%ready.length]];state.game={pair,start:t,kind:GAME_KINDS[state.gameRound%GAME_KINDS.length],playStart:null};state.gameRound++;return socialVisit(t,available,breaks,state,idle,positions);}
     state.gameNext=t+7;
@@ -87,7 +87,7 @@ export function socialVisit(t,available,breaks,state,idle=available,positions=[]
     }
   }
   if(t>=state.next){
-    const ready=available.flatMap((a,i)=>a&&breaks.has(i)&&!breakMotion(t-breaks.get(i),i).moving&&breakMotion(t-breaks.get(i),i).progress===0?[i]:[]);
+    const ready=available.flatMap((a,i)=>a&&!(i===4&&idle[i])&&breaks.has(i)&&!breakMotion(t-breaks.get(i),i).moving&&breakMotion(t-breaks.get(i),i).progress===0?[i]:[]);
     if(ready.length>=2){
       const a=state.round%ready.length,b=(a+1+(state.round%Math.max(1,ready.length-1)))%ready.length;
       const pair=[ready[a],ready[b]],q=state.round%2===1?deskVisitSpot(pair[0],pair[1]):null;
@@ -133,9 +133,13 @@ export const DESK_STYLES=[
   {top:'#a5bcaf',edge:'#7b9d8b',leg:'#e7f0e9',chair:'#6d8c65',mat:'#b4c2a5',kind:'quality',width:3.52,monitor:[-.40,.88]}
 ];
 export const DESK_POSITIONS=[[-.35,-4.9],[-.35,.05],[4.10,-4.9],[8.55,-4.9],[4.10,.05],[8.55,.05]];
+export const NAP_SPOT=[-1.55,5.3];
+export const isSofaSeat=p=>[BREAK_SPOTS[0],...GAME_SEATS].some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<.12);
+export const monitorYaw=(i,dx)=>i===0?Math.atan2(-dx,1.94):0;
 export const BREAK_SPOTS=[[3.65,6.95],[-8.7,-1.5],[-8.8,3.15],[-7.1,-5.63],[1.55,5.1],[8.85,6.20]];
 export const KITCHEN_SPOTS=[[-8.65,.32],[-8.65,1.50]];
 export function breakActivity(i,phase){
+  if(i===4&&phase.nap)return {kind:"nap",position:NAP_SPOT,rotation:0,line:""};
   const cycle=phase.cycle||0;
   if(cycle>0&&(i+cycle)%5===0)return {kind:'trash',position:TRASH_SPOT,rotation:Math.PI/2,line:'Tidying up.'};
   if((i===2&&cycle%2===0)||(cycle>0&&(i+cycle)%3===0))return cycle%2===0?{kind:'fridge',position:[-8.77,5.14],rotation:Math.PI/2,line:'Let’s get a snack!'}:{kind:'snack',position:KITCHEN_SPOTS[i%2],rotation:Math.PI/2,line:'Snack time!'};
@@ -179,43 +183,71 @@ const sofaSeat=BREAK_SPOTS[0],sofaEntry=[3.65,6.02];
 const seatAccess=[{seat:sofaSeat,entry:sofaEntry},...MEETING_CHAIRS.map(([x,z],j)=>({seat:[x,z],entry:[x,z+(j<3?-.90:.90)]})),...GAME_SEATS.map(([x,z])=>({seat:[x,z],entry:[x,6.02]}))];
 const inSeatLane=(point,seat,entry)=>Math.abs(point[0]-seat[0])<.09&&point[1]>=Math.min(seat[1],entry[1])-.03&&point[1]<=Math.max(seat[1],entry[1])+.03;
 const at=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<.03;
-export function walkPath(start,end,i){
+// Optional live peers become temporary circular obstacles during a detour.
+const peerLineClear=(a,b,peers=[])=>{
+  const dx=b[0]-a[0],dz=b[1]-a[1],len=dx*dx+dz*dz;
+  return peers.every(q=>{
+    if(!q)return true;
+    const startDist=Math.hypot(a[0]-q[0],a[1]-q[1]),endDist=Math.hypot(b[0]-q[0],b[1]-q[1]);
+    if(startDist<.78&&endDist>startDist+.015&&((a[0]-q[0])*dx+(a[1]-q[1])*dz)>=-1e-6)return true;
+    const u=len?Math.max(0,Math.min(1,((q[0]-a[0])*dx+(q[1]-a[1])*dz)/len)):0;
+    return Math.hypot(a[0]+u*dx-q[0],a[1]+u*dz-q[1])>=.78;
+  });
+};
+export function navigationPeers(positions,i,novaSleeping=false){
+ const peers=positions.map((p,j)=>j===i?null:p);
+ if(novaSleeping&&i!==4){peers.push([NAP_SPOT[0],NAP_SPOT[1]-.80],[NAP_SPOT[0],NAP_SPOT[1]+.80]);}
+ return peers;
+}
+export function walkPath(start,end,i,peers=[]){
   const from=seatAccess.find(({seat,entry})=>at(start,seat)||(!clearFloor(...start,i)&&inSeatLane(start,seat,entry)));
   const to=seatAccess.find(({seat})=>at(end,seat));
   const a=from?from.entry:start,b=to?to.entry:end;
+  const pass=(a,b)=>lineClear(a,b,i)&&peerLineClear(a,b,peers);
+  if(peers.length&&!peerLineClear(b,b,peers))return [];
   let path;
-  if(lineClear(a,b,i))path=[b];
+  if(pass(a,b))path=[b];
   else{
     const step=.25,key=(x,z)=>x+','+z,grid=(p)=>[Math.round(p[0]/step),Math.round(p[1]/step)],world=(g)=>g.map(v=>v*step);
-    function nearest(p){const [x,z]=grid(p);let best=null,dist=Infinity;for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++){const q=[x+dx,z+dz],w=world(q),d=Math.hypot(w[0]-p[0],w[1]-p[1]);if(d<dist&&lineClear(p,w,i)){best=q;dist=d;}}return best;}
+    function nearest(p){const [x,z]=grid(p);let best=null,dist=Infinity;for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++){const q=[x+dx,z+dz],w=world(q),d=Math.hypot(w[0]-p[0],w[1]-p[1]);if(d<dist&&pass(p,w)){best=q;dist=d;}}return best;}
     const source=nearest(a),dest=nearest(b);
     if(!source||!dest)return [];
     const k0=key(...source),kd=key(...dest),open=[{g:source,c:0,f:Math.hypot(source[0]-dest[0],source[1]-dest[1])}],cost=new Map([[k0,0]]),parent=new Map();let found=false;
     while(open.length){open.sort((a,b)=>b.f-a.f);const cur=open.pop(),k=key(...cur.g);if(cur.c!==cost.get(k))continue;if(k===kd){found=true;break;}
-      for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const g=[cur.g[0]+dx,cur.g[1]+dz],kk=key(...g),c=cur.c+Math.hypot(dx,dz);if(c>=(cost.get(kk)??Infinity)||!lineClear(world(cur.g),world(g),i))continue;cost.set(kk,c);parent.set(kk,k);open.push({g,c,f:c+Math.hypot(g[0]-dest[0],g[1]-dest[1])});}
+      for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const g=[cur.g[0]+dx,cur.g[1]+dz],kk=key(...g),c=cur.c+Math.hypot(dx,dz);if(c>=(cost.get(kk)??Infinity)||!pass(world(cur.g),world(g)))continue;cost.set(kk,c);parent.set(kk,k);open.push({g,c,f:c+Math.hypot(g[0]-dest[0],g[1]-dest[1])});}
     }
     if(!found)return [];
     const raw=[b];let k=kd;while(k!==k0){raw.push(world(k.split(',').map(Number)));k=parent.get(k);}raw.push(world(source));raw.reverse();
-    path=[];let anchor=a;for(let j=0;j<raw.length;){let q=raw.length-1;while(q>j&&!lineClear(anchor,raw[q],i))q--;path.push(raw[q]);anchor=raw[q];j=q+1;}
+    path=[];let anchor=a;for(let j=0;j<raw.length;){let q=raw.length-1;while(q>j&&!pass(anchor,raw[q]))q--;path.push(raw[q]);anchor=raw[q];j=q+1;}
   }
   return [...(from?[from.entry]:[]),...path,...(to?[to.seat]:[])];
 }
 export function navigate(state,i,target,dt,peers=[]){
   if(!state.position)state.position=[...HOME_SEATS[i]];
-  if(!state.target||!at(state.target,target)){state.target=[...target];state.path=walkPath(state.position,target,i);state.blocked=0;}
+  if(!state.target||!at(state.target,target)){state.target=[...target];state.path=walkPath(state.position,target,i);state.blocked=0;state.retry=0;}
+  state.retry=Math.max(0,(state.retry||0)-dt);
   let remaining=dt*2.65,prev=[...state.position];
   const neighborClear=(candidate,origin)=>peers.every(q=>!q||Math.hypot(candidate[0]-q[0],candidate[1]-q[1])>=.76-1e-6||Math.hypot(candidate[0]-q[0],candidate[1]-q[1])>=Math.hypot(origin[0]-q[0],origin[1]-q[1])-.000001);
+  // A seat occupied by another avatar is a waiting destination. Replan when it clears.
+  if(!at(state.position,target)&&(!state.path?.length||state.blocked>.32)&&state.retry<=0){
+    const detour=walkPath(state.position,target,i,peers);
+    if(detour.length){state.path=detour;state.blocked=0;}
+    else if(!state.path?.length&&peerLineClear(target,target,peers))state.path=walkPath(state.position,target,i);
+    state.retry=.55+i*.07;
+  }
   while(state.path?.length&&remaining>0){
     const q=state.path[0],d=Math.hypot(q[0]-state.position[0],q[1]-state.position[1]),step=Math.min(d,remaining);
     if(d<.001){state.path.shift();continue;}
     const origin=[...state.position],dx=(q[0]-origin[0])/d,dz=(q[1]-origin[1])/d,candidate=[origin[0]+dx*step,origin[1]+dz*step];
     if(!neighborClear(candidate,origin)){
       state.blocked=(state.blocked||0)+dt;
-      // Pause or take a modest sidestep when another teammate crosses the aisle.
-      const vectors=i%2?[[dz,-dx],[-dz,dx],[-dx,-dz]]:[[-dz,dx],[dz,-dx],[-dx,-dz]];
-      const options=vectors.slice(0,state.blocked>.65?3:2).map(([vx,vz])=>[origin[0]+vx*step*.66,origin[1]+vz*step*.66]);
-      const alt=options.find(p=>neighborClear(p,origin)&&lineClear(origin,p,i));
-      if(alt){state.position=alt;state.path=walkPath(state.position,target,i);state.blocked=0;}
+      // Give paths room to recalculate instead of continually resetting a tiny sidestep.
+      if(state.blocked>.85&&state.retry<=0){
+        const vectors=i%2?[[dz,-dx],[-dz,dx],[-dx,-dz]]:[[-dz,dx],[dz,-dx],[-dx,-dz]];
+        const alts=vectors.map(([vx,vz])=>[origin[0]+vx*.62,origin[1]+vz*.62]);
+        const alt=alts.find(p=>neighborClear(p,origin)&&lineClear(origin,p,i)&&peerLineClear(origin,p,peers));
+        if(alt){state.path=[alt,...(walkPath(alt,target,i,peers)||[])];state.retry=.65+i*.07;}
+      }
       break;
     }
     state.blocked=0;state.position=candidate;remaining-=step;if(step>=d-.000001)state.path.shift();
@@ -223,4 +255,9 @@ export function navigate(state,i,target,dt,peers=[]){
   const advance=Math.hypot(state.position[0]-prev[0],state.position[1]-prev[1]);state.distance=(state.distance||0)+advance;
   if(advance>.001)state.heading=Math.atan2(-(state.position[0]-prev[0]),-(state.position[1]-prev[1]));
   return {position:state.position,moving:advance>.001,arrived:at(state.position,target),seated:at(state.position,HOME_SEATS[i])||seatAccess.some(({seat})=>at(state.position,seat)),gait:state.distance/1.18*2*Math.PI,heading:state.heading||0};
+}
+// Nova has a dedicated idle-only nap. Work and meetings always preempt it.
+export function agentBreak(elapsed,i,status){
+  if(i===4&&status==='idle'){if(!Number.isFinite(elapsed)||elapsed<6)return {progress:0,interacting:false,moving:false};const phase=elapsed-6;return {nap:true,hold:true,progress:1,moving:phase<10,interacting:true,returning:false,elapsed:phase};}
+  return breakMotion(elapsed,i);
 }

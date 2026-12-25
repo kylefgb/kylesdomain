@@ -136,3 +136,8 @@ html,body{height:100%;margin:0;overflow:hidden;background:#f7faf8}
 .trash-paper{animation:gentle-discard 2.1s ease-in-out infinite}
 @keyframes controller-tap{50%{transform:rotate(3deg) translateY(-1px)}}
 @keyframes gentle-discard{50%{transform:translate(-4px,-9px)}}
+
+.fallback-person.sofa-seated .fallback-person-body{transform:translateY(-12px)}
+.nap-breath{transform-box:fill-box;transform-origin:center;animation:nap-breath 3.3s ease-in-out infinite}
+@keyframes nap-breath{50%{transform:scaleY(1.025)}}
+@media(prefers-reduced-motion:reduce){.nap-breath{animation:none}}
