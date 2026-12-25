@@ -124,6 +124,8 @@ export const MEETING_TABLE={x:-6.5,z:3.45,w:3.9,d:2.0};
 export const MEETING_CHAIRS=[[-7.69,1.72],[-6.50,1.72],[-5.31,1.72],[-7.69,5.18],[-6.50,5.18],[-5.31,5.18]];
 export const MEETING_SPOTS=[MEETING_CHAIRS[0],MEETING_CHAIRS[5]];
 
+// Vertical furniture adjustment only; collision footprints and seat elevations stay fixed.
+export const TABLE_DROP=.22, COFFEE_TABLE_DROP=.10;
 export const DESK_STYLES=[
   {top:'#394d4f',edge:'#263f41',leg:'#dce9e3',chair:'#806c51',mat:'#bda88d',kind:'executive',width:3.66,monitor:[-.40,.88]},
   {top:'#c5d5cc',edge:'#9fb8ac',leg:'#f0f5ef',chair:'#658276',mat:'#9fb6a2',kind:'research',width:3.52,monitor:[-.40]},

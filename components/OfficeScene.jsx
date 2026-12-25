@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {TEAM,STATUS,isBusy,isAvailable,breakMotion,socialVisit,MEETING_SPOTS,DESK_STYLES,DESK_POSITIONS,BREAK_SPOTS,HOME_SEATS,navigate,breakActivity,PARTITION_X,GLASS_SECTIONS,MEETING_TABLE,MEETING_CHAIRS,manilaClock,idleDeskMotion,teamMeeting,GAME_SEATS,TV_POSITION,TRASH_SPOT,agentBreak,isSofaSeat,monitorYaw,navigationPeers,NAP_SPOT,VISITOR_SPAWN,visitorTick,deskMonitorPower,loungeVisit,markTVActivity} from './team';
+import {TEAM,STATUS,isBusy,isAvailable,breakMotion,socialVisit,MEETING_SPOTS,DESK_STYLES,DESK_POSITIONS,BREAK_SPOTS,HOME_SEATS,navigate,breakActivity,PARTITION_X,GLASS_SECTIONS,MEETING_TABLE,MEETING_CHAIRS,manilaClock,idleDeskMotion,teamMeeting,GAME_SEATS,TV_POSITION,TRASH_SPOT,agentBreak,isSofaSeat,monitorYaw,navigationPeers,NAP_SPOT,VISITOR_SPAWN,visitorTick,deskMonitorPower,loungeVisit,markTVActivity,TABLE_DROP,COFFEE_TABLE_DROP} from './team';
 import OfficeFallback from './OfficeFallback';
 import {createCityPortal} from './cityPortal';
 import {SCREEN_W,SCREEN_H,drawScreen,drawGameScreen,drawPortraitScreen,drawPoweredOff,drawTelevision} from './screenArt';
@@ -327,9 +327,9 @@ function buildOffice(scene){
   for(let j=-1;j<=1;j++)box(sofa,1.02,.25,.82,j*1.09,.98,.05,0x648b70);
   for(let j of [-1,1]){box(sofa,.30,.57,1.15,j*1.7,.88,0,0x4a725c);box(sofa,.25,.09,1.03,j*1.7,1.18,0,0x729178);for(let k of [-.43,.43])box(sofa,.12,.30,.12,j*1.5,.28,k,C.darkWood);}
   for(let j of [-1,1]){const cushion=box(sofa,.55,.48,.15,j*.83,1.27,-.27,j===1?0xc9a178:0xe0cc9a);cushion.rotation.z=j*.13;}
-  cylinder(room,.95,.95,.10,1.45,.85,4.65,0xc29c5f,24);cylinder(room,.13,.25,.59,1.45,.50,4.65,C.darkWood);cylinder(room,.39,.43,.08,1.45,.19,4.65,C.darkWood);
+  cylinder(room,.95,.95,.10,1.45,.85-COFFEE_TABLE_DROP,4.65,0xc29c5f,24);cylinder(room,.13,.25,.59-COFFEE_TABLE_DROP,1.45,.50-COFFEE_TABLE_DROP/2,4.65,C.darkWood);cylinder(room,.39,.43,.08,1.45,.19,4.65,C.darkWood);
   // Book on table and mug.
-  box(room,.55,.08,.35,1.30,.96,4.5,0xb47d66).rotation.y=.35;cylinder(room,.105,.08,.15,1.92,.99,4.60,0xf5e8cd);
+  box(room,.55,.08,.35,1.30,.96-COFFEE_TABLE_DROP,4.5,0xb47d66).rotation.y=.35;cylinder(room,.105,.08,.15,1.92,.99-COFFEE_TABLE_DROP,4.60,0xf5e8cd);
   cylinder(room,.54,.48,.43,-.8,.41,6.1,0xd4b979,16);
   // Standing lamp.
   cylinder(room,.37,.42,.08,3.75,.22,6.75,C.darkWood);cylinder(room,.045,.05,2.20,3.75,1.33,6.75,0x635d46);
@@ -345,20 +345,22 @@ function buildOffice(scene){
   const tvTex=new THREE.CanvasTexture(tvCanvas);tvTex.generateMipmaps=false;tvTex.minFilter=THREE.LinearFilter;tvTex.colorSpace=THREE.SRGBColorSpace;const tvDisplay=new THREE.Mesh(new THREE.PlaneGeometry(2.47,1.38),new THREE.MeshBasicMaterial({map:tvTex,toneMapped:false}));tvDisplay.position.set(0,1.66,.078);tv.add(tvDisplay);
   const tvLight=softLight(tv,0x84bde0,0,1.60,.35,4.0,5);
   // Low-profile tabletop accessories add depth without occupying walking lanes.
-  const cupHandle=new THREE.Mesh(new THREE.TorusGeometry(.065,.018,6,12),mat(0xf5e8cd));cupHandle.position.set(4.24,1.0,4.60);cupHandle.rotation.y=Math.PI/2;room.add(cupHandle);
-  const vase=cylinder(room,.12,.15,.28,3.23,1.04,4.74,0x91afa4);
-  for(let j=0;j<3;j++){const st=box(room,.025,.32,.025,3.23+(j-1)*.06,1.32,4.74,0x739573);st.rotation.z=(j-1)*.15;sphere(room,.07,3.23+(j-1)*.10,1.48,4.74,[0xe2b77d,0xe2d2a8,0xc9988d][j],.65,1,.65);}
+  const cupHandle=new THREE.Mesh(new THREE.TorusGeometry(.065,.018,6,12),mat(0xf5e8cd));cupHandle.position.set(2.04,.99-COFFEE_TABLE_DROP,4.60);cupHandle.rotation.y=0;room.add(cupHandle);
+  const vase=cylinder(room,.12,.15,.28,0.87,1.04-COFFEE_TABLE_DROP,4.40,0x91afa4);
+  for(let j=0;j<3;j++){const st=box(room,.025,.32,.025,0.87+(j-1)*.06,1.32-COFFEE_TABLE_DROP,4.40,0x739573);st.rotation.z=(j-1)*.15;sphere(room,.07,0.87+(j-1)*.10,1.48-COFFEE_TABLE_DROP,4.40,[0xe2b77d,0xe2d2a8,0xc9988d][j],.65,1,.65);}
   // Dedicated meeting room: six chairs around a charcoal conference table.
   const mt=MEETING_TABLE,meeting=group(room,mt.x,0,mt.z);
   box(meeting,mt.w,.17,mt.d,0,1.62,0,0x37464a);
   box(meeting,mt.w-.12,.09,mt.d-.1,0,1.49,0,0x596b6b);
-  for(const dx of [-mt.w/2+.24,mt.w/2-.24])box(meeting,.20,1.29,mt.d-.34,dx,.79,0,0xf0f2ef);
+  for(const dx of [-mt.w/2+.24,mt.w/2-.24])box(meeting,.20,1.29-TABLE_DROP,mt.d-.34,dx,.79-TABLE_DROP/2,0,0xf0f2ef);
   box(meeting,1.06,.055,.66,-.64,1.76,0,0xb9c8c4);
   box(meeting,.44,.035,.21,0,1.74,.05,0x20383b);for(let k=0;k<3;k++)box(meeting,.07,.015,.07,-.13+k*.13,1.766,.05,0x74908b);
   box(meeting,.38,.055,.29,-1.32,1.76,.40,0xf4ebd6);box(meeting,.31,.022,.025,-1.32,1.80,.40,0x456563).rotation.y=.22;
   box(meeting,1.06,.63,.065,-.64,2.02,-.30,0x253b40).rotation.x=-.15;
   for(let j=0;j<3;j++){const folio=box(meeting,.48,.055,.38,.58+j*.48,1.76,j%2?.40:-.33,[0xd89a82,0x7faaa7,0xe0cf93][j]);folio.rotation.y=(j-1)*.14;}
   cylinder(meeting,.105,.08,.16,1.21,1.82,.18,0xf6f1df);
+  // Keep objects and the tabletop full-sized, simply move them downward.
+  for(const item of meeting.children)if(item.position.y>=1.30)item.position.y-=TABLE_DROP;
   const visitorMeetingChairs=[];
   for(let j=0;j<MEETING_CHAIRS.length;j++){
     const [x,z]=MEETING_CHAIRS[j],chair=group(room,x,.13,z);chair.rotation.y=j<3?Math.PI:0;visitorMeetingChairs.push(chair);
@@ -375,7 +377,7 @@ function buildOffice(scene){
     const d=group(room,x,0,z),style=DESK_STYLES[i],w=style.width, color=k=>parseInt(k.slice(1),16);
     box(d,w,.17,1.53,0,1.63,0,color(style.top));
     box(d,w-.12,.12,1.42,0,1.48,0,color(style.edge));
-    for(let xx of [-w/2+.20,w/2-.20])for(let zz of [-.60,.60])box(d,.16,1.29,.16,xx,.80,zz,color(style.leg));
+    for(let xx of [-w/2+.20,w/2-.20])for(let zz of [-.60,.60])box(d,.16,1.29-TABLE_DROP,.16,xx,.80-TABLE_DROP/2,zz,color(style.leg));
     // Under-desk cable channel and compact tower, inside existing furniture footprint.
     box(d,w*.72,.10,.16,0,1.36,-.58,0x50615e);
     if(i!==0&&i!==5){box(d,.42,.86,.61,-w/2+.51,.60,-.25,0x485e5c);for(let k=0;k<5;k++)box(d,.30,.022,.025,-w/2+.51,.41+k*.09,.065,0x90a49c,{shadow:false});sphere(d,.035,-w/2+.51,.97,.077,0x72b8a8);}
@@ -437,7 +439,9 @@ function buildOffice(scene){
     softLight(lamp,0xffd2a0,0,.43,.22,5.6,3.5);
     // Screens emit cool localized fill, not extra expensive shadow maps.
     const monitorLight=softLight(d,0xa5d3ff,-.25,2.42,.02,3.6,3.1);
-    // Chair behind keyboard, tucked in.
+    // Keep all desk items the same size and lower their placement with the tabletop.
+    for(const item of d.children)if(item.position.y>=1.30)item.position.y-=TABLE_DROP;
+    // Chair behind keyboard, tucked in; seat geometry already fits seated hip height.
     const chair=group(room,x,.13,z+1.55);
     cylinder(chair,.15,.20,.47,0,.36,0,C.metal);
     for(let j=0;j<5;j++){const sp=group(chair);sp.rotation.y=j*Math.PI*2/5;box(sp,.095,.07,.58,0,.09,.24,C.metal);sphere(sp,.10,0,.13,.51,0x3a443d,1,.8,.65)}
@@ -787,7 +791,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
             upper.visible=lower.visible=hand.visible=reaching;p.arms[j].arm.visible=!reaching;
             if(!reaching)return;
             const mouse=j===1&&Math.sin(t*.65)>.1,keyX=mouse?.68:j===0?-.42:.12,keyZ=mouse?.58:.58;
-            destination.set(p.home[0]+keyX,1.83+(reduced.matches?0:Math.max(0,Math.sin(t*13+j*2))*.025),p.home[1]+keyZ).applyMatrix4(inverseBody);
+            destination.set(p.home[0]+keyX,1.83-TABLE_DROP+(reduced.matches?0:Math.max(0,Math.sin(t*13+j*2))*.025),p.home[1]+keyZ).applyMatrix4(inverseBody);
             const shoulder=p.arms[j].arm.position,elbow=elbowScratch.copy(shoulder).lerp(destination,.47);elbow.y-=.10;elbow.x+=sign*.10;
             const segment=(mesh,a,b)=>{const delta=segmentScratch.copy(b).sub(a);mesh.position.copy(a).lerp(b,.5);mesh.scale.y=Math.max(.06,delta.length());mesh.quaternion.setFromUnitVectors(axisY,delta.normalize());};
             segment(upper,shoulder,elbow);segment(lower,elbow,destination);hand.position.copy(destination);

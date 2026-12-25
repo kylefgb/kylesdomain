@@ -28,10 +28,10 @@ function OfficeMusic(){
 }
 export default function Page(){
  const {agents,connection,lastSync,error}=useOffice();
- const [selected,setSelected]=useState(null),[lighting,setLighting]=useState('auto'),[command,setCommand]=useState({kind:'reset',id:0}),[menu,setMenu]=useState(false),[meeting,setMeeting]=useState(null),[now,setNow]=useState(()=>new Date());
+ const [selected,setSelected]=useState(null),[lighting,setLighting]=useState('auto'),[command,setCommand]=useState({kind:'reset',id:0}),[menu,setMenu]=useState(true),[meeting,setMeeting]=useState(null),[now,setNow]=useState(()=>new Date());
  useEffect(()=>{const interval=setInterval(()=>setNow(new Date()),15000);return()=>clearInterval(interval)},[]);
  useEffect(()=>{const handler=e=>{if(e.key==='Escape'){setMenu(false);setSelected(null)}};window.addEventListener('keydown',handler);return()=>window.removeEventListener('keydown',handler)},[]);
- const [visitorMode,setVisitorMode]=useState(false),[visitorCommand,setVisitorCommand]=useState({id:0});const visitorHeld=useRef(new Map());
+ const [visitorMode,setVisitorMode]=useState(true),[visitorCommand,setVisitorCommand]=useState({id:0});const visitorHeld=useRef(new Map());
  const visitorMove=kind=>setVisitorCommand(c=>({id:c.id+1,kind}));
  const clearHeld=()=>visitorHeld.current.clear();
  useEffect(()=>{if(!visitorMode){clearHeld();return;}const keyStarts=new Map();const map={KeyW:'up',KeyA:'left',KeyS:'down',KeyD:'right',ArrowUp:'up',ArrowLeft:'left',ArrowDown:'down',ArrowRight:'right'};const down=e=>{if(e.target?.matches?.('input,textarea,select,[contenteditable=true]'))return;const k=map[e.code]||map[e.key];if(k){e.preventDefault();if(!visitorHeld.current.has('key:'+e.code))keyStarts.set(e.code,performance.now());visitorHeld.current.set('key:'+e.code,k);}};const up=e=>{const k=map[e.code]||map[e.key];if(k){const started=keyStarts.get(e.code);const held=visitorHeld.current.delete('key:'+e.code);keyStarts.delete(e.code);if(held&&started!=null&&performance.now()-started<80)setVisitorCommand(c=>({id:c.id+1,kind:k}));e.preventDefault();}};const hidden=()=>{if(document.hidden)clearHeld();};window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',clearHeld);document.addEventListener('visibilitychange',hidden);return()=>{clearHeld();window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',clearHeld);document.removeEventListener('visibilitychange',hidden)}},[visitorMode]);
@@ -42,7 +42,7 @@ export default function Page(){
  const emit=kind=>setCommand(p=>({kind,id:p.id+1}));
  const choose=id=>{setSelected(id);setMenu(true)};
  const fullscreen=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}};
- return <main className={'immersive-office '+(dark?'night':'day')} suppressHydrationWarning>
+ return <main className={'immersive-office '+(dark?'night':'day')+(menu?' menu-open':'')} suppressHydrationWarning>
    <OfficeMusic/>
    <section className="scene-wrap immersive-scene" aria-label="Kyle’s Domain AI office">
      <OfficeScene agents={agents} connection={connection} selected={selected} onSelect={choose} dark={dark} command={command} meeting={meeting} visitorMode={visitorMode} visitorCommand={visitorCommand} visitorHeld={visitorHeld}/>
