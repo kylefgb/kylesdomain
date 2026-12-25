@@ -69,3 +69,5 @@
 @media(prefers-reduced-motion:reduce){.fallback-person .fallback-snack,.fallback-person .fallback-mug,.fallback-person .fallback-book,.fallback-person .fallback-can{animation:none!important}}
 /* Keep feet anchored: interaction gestures animate hands, not the whole body. */
 .fallback-person.available .fallback-person-body{animation:none}
+
+.scene-wrap:has(.fallback-office){background:#c8d9d1}.fallback-office{background:linear-gradient(130deg,#e5eeea,#b1c5bd)}.fallback-office.dark{background:linear-gradient(130deg,#314744,#697d72)}

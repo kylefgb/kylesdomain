@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useRef,useState,memo} from 'react';
-import {TEAM,STATUS,isBusy,isAvailable,breakMotion,socialVisit,MEETING_SPOTS,DESK_STYLES,DESK_POSITIONS,BREAK_SPOTS,HOME_SEATS,navigate,breakActivity} from './team';
+import {TEAM,STATUS,isBusy,isAvailable,breakMotion,socialVisit,MEETING_SPOTS,DESK_STYLES,DESK_POSITIONS,BREAK_SPOTS,HOME_SEATS,navigate,breakActivity,PARTITION_X,GLASS_SECTIONS,MEETING_TABLE,MEETING_CHAIRS} from './team';
 import {screenArtwork,SCREEN_W,SCREEN_H} from './screenArt';
 
 const desks=DESK_POSITIONS;
@@ -47,7 +47,25 @@ const Desk=memo(function Desk({x,z,index,status,time}){const style=DESK_STYLES[i
  {index===5&&<g><Box x={x-1.26} z={z-.39} y={1.65} w={.28} d={.28} h={.24} top="#d9c7a5" front="#c5b08b" side="#a89677"/>{[0,1,2].map(j=><ellipse key={j} cx={p(x-1.26,2.10,z-.39)[0]+(j-1)*5} cy={p(x-1.26,2.10,z-.39)[1]+(j%2)*4} rx="5" ry="9" transform={`rotate(${(j-1)*28} ${p(x-1.26,2.10,z-.39)[0]+(j-1)*5} ${p(x-1.26,2.10,z-.39)[1]+(j%2)*4})`} fill={['#78985d','#557e50','#9bb47b'][j]}/>)}</g>}
  <Box x={x-1.29} z={z+.21} y={1.65} w={.16} d={.19} h={.19} top="#52694e" front="#d8cda8" side="#b0a982"/>
  </g>});
-function Bookshelf(){return <g><Box x={10.48} z={-2.0} y={.1} w={.77} d={2.9} h={3.6} top="#bd925e" front="#956b41" side="#a47c4f"/>{Array.from({length:4},(_,row)=><g key={row}><Box x={10.04} z={-2} y={.22+row*.86} w={.75} d={2.8} h={.1} top="#d3a56d" front="#986d40" side="#a77c4b"/>{Array.from({length:7},(_,j)=><Box key={j} x={9.93} z={-3.1+j*.34} y={.34+row*.86} w={.40} d={.25} h={.44+(row+j)%3*.1} top={['#a6b69c','#d0b275','#bd8b80','#809caf'][j%4]} front={['#749786','#a78f55','#99645e','#69868f'][j%4]} side="#977c58"/>)}</g>)}</g>}
+function Bookshelf(){return <g><Box x={-7.1} z={-7.15} y={.1} w={2.9} d={1} h={3.6} top="#526565" front="#e4ece6" side="#bbc9c4"/>
+ {Array.from({length:4},(_,row)=><g key={row}><Box x={-7.1} z={-6.88} y={.22+row*.86} w={2.85} d={.65} h={.1} top="#f0f4ef" front="#8da6a0" side="#b7c9c2"/>{Array.from({length:8},(_,j)=><Box key={j} x={-8.25+j*.31} z={-6.65} y={.34+row*.86} w={.23} d={.43} h={.44+(row+j)%3*.1} top={['#a6b69c','#d0b275','#bd8b80','#809caf'][j%4]} front={['#749786','#a78f55','#99645e','#69868f'][j%4]} side="#90aaa3"/>)}</g>)}</g>}
+function GlassPartition({z,d}){const x=PARTITION_X,panel=Math.ceil(d/1.55),pw=d/panel;return <g data-glass-partition="true">
+ {Array.from({length:panel},(_,j)=>{const a=z-d/2+j*pw,b=a+pw;return <g key={j}>{poly([[x,.22,a],[x,.22,b],[x,4.05,b],[x,4.05,a]],'#a4d3d8',{opacity:.23,stroke:'#f4f7f4',strokeWidth:2.3})}{line([x,.20,a],[x,4.08,a],'#f3f5f1',3)}</g>})}
+ {line([x,.20,z+d/2],[x,4.08,z+d/2],'#f3f5f1',3)}{line([x,4.08,z-d/2],[x,4.08,z+d/2],'#e6eeeb',3.5)}
+ </g>}
+function MeetingChair({x,z,index}){const back=index<3?z-.4:z+.4;return <g>
+ {[-.30,.30].flatMap((dx,j)=>[-.28,.28].map((dz,k)=><Box key={j+'-'+k} x={x+dx} z={z+dz} y={.1} w={.09} d={.09} h={.65} top="#4c6666" front="#364e50" side="#364e50"/>))}
+ <Box x={x} z={z} y={.75} w={.84} d={.81} h={.15} top="#edf3ed" front="#b4c6be" side="#8fa8a0"/>
+ <Box x={x} z={back} y={.81} w={.84} d={.16} h={.75} top="#f8faf4" front="#dce7e0" side="#a8bfb7"/>
+ </g>}
+function MeetingTable(){const {x,z,w,d}=MEETING_TABLE;return <g data-meeting-room="true">
+ {[-1,1].map(s=><Box key={s} x={x+s*(w/2-.24)} z={z} y={.1} w={.20} d={d-.34} h={1.35} top="#e9f0eb" front="#e8eeea" side="#b7c9c0"/>)}
+ <Box x={x} z={z} y={1.45} w={w} d={d} h={.20} top="#394c4e" front="#2f4345" side="#273e41"/>
+ <Box x={x-.6} z={z} y={1.65} w={1.06} d={.65} h={.05} top="#bbc9c5" front="#9aafaa" side="#788e8c"/>
+ <Box x={x-.6} z={z-.31} y={1.70} w={1.06} d={.10} h={.63} top="#657f82" front="#263e41" side="#3d5b5c"/>
+ {[0,1,2].map(j=><Box key={j} x={x+.35+j*.47} z={z+(j%2?.43:-.33)} y={1.65} w={.42} d={.38} h={.07} top={['#d89a82','#7faaa7','#e0cf93'][j]} front="#bbc9c4" side="#93a7a0"/>)}
+ <Box x={x+1.21} z={z+.18} y={1.65} w={.17} d={.17} h={.18} top="#81948b" front="#f5f1e5" side="#c8d4c7"/>
+ </g>}
 function Sofa(){return <g><Box x={3.65} z={7} y={.25} w={3.65} d={1.23} h={.45} top="#7f9f83" front="#4c7860" side="#38614d"/>
  {[-1.05,0,1.05].map((d,j)=><Box key={j} x={3.65+d} z={6.94} y={.67} w={1.01} d={.73} h={.23} top="#95b095" front="#6f9979" side="#51775b"/>)}
  <Box x={3.65} z={7.52} y={.64} w={3.6} d={.23} h={.82} top="#8ca98d" front="#63876d" side="#446c56"/>{[-1.7,1.7].map((x,j)=><Box key={j} x={3.65+x} z={7.03} y={.60} w={.27} d={1.18} h={.45} top="#91a88a" front="#5b8069" side="#426a56"/>)}</g>}
@@ -109,7 +127,10 @@ export default function OfficeFallback({agents,connection,selected,onSelect,dark
  useEffect(()=>{if(!command.id)return;setView(v=>command.kind==='reset'?{x:0,y:0,zoom:1}:command.kind==='in'||command.kind==='out'?{...v,zoom:Math.max(.68,Math.min(2.1,v.zoom*(command.kind==='in'?1.15:1/1.15)))}:{...v,x:v.x+(command.kind==='left'?50:-50)})},[command]);
  const live=connection==='live';
  const roster=TEAM.map(t=>agents.find(a=>a.agent_id===t.agent_id)||t);
- const items=[{x:-10,z:-6.9,draw:<Plant x={-10} z={-6.9} size={1.2}/>},{x:10.2,z:-6.7,draw:<Plant x={10.2} z={-6.7}/>},{x:-10.35,z:-1.5,draw:<Coffee/>},{x:-10.3,z:.77,draw:<Kitchen/>},{x:-10.2,z:3.1,draw:<Water/>},{x:-10.32,z:4.87,draw:<Fridge/>},{x:10.2,z:-2,draw:<Bookshelf/>},{x:9.7,z:6.7,draw:<Plant x={9.7} z={6.7} size={1.3}/>},{x:-10,z:6.75,draw:<Plant x={-10} z={6.75} size={.9}/>},{x:3.65,z:7,draw:<Sofa/>},{x:3.25,z:4.55,draw:<g><Box x={3.25} z={4.55} y={.1} w={.22} d={.22} h={.73} top="#956b49" front="#74573a" side="#614932"/><Box x={3.25} z={4.55} y={.83} w={1.67} d={1.35} h={.10} top="#c9a46d" front="#9d7948" side="#85633d"/><Box x={3.1} z={4.40} y={.94} w={.5} d={.37} h={.06} top="#d5a794" front="#ad7b66" side="#946353"/></g>},{x:6.45,z:7.25,draw:<g><Box x={6.45} z={7.25} y={.08} w={.62} d={.62} h={.08} top="#a38c63" front="#7b6845" side="#685639"/><Box x={6.45} z={7.25} y={.16} w={.08} d={.08} h={2.2} top="#a3875d" front="#795d3d" side="#715d42"/><Box x={6.45} z={7.25} y={2.34} w={.84} d={.84} h={.53} top="#f4e0ad" front="#d4bd8b" side="#c3aa79"/></g>}];
+ const items=[{x:-10,z:-6.9,draw:<Plant x={-10} z={-6.9} size={1.2}/>},{x:10.2,z:-6.7,draw:<Plant x={10.2} z={-6.7}/>},{x:-10.35,z:-1.5,draw:<Coffee/>},{x:-10.3,z:.77,draw:<Kitchen/>},{x:-10.2,z:3.1,draw:<Water/>},{x:-10.32,z:4.87,draw:<Fridge/>},{x:-7.1,z:-7.15,draw:<Bookshelf/>},{x:9.7,z:6.7,draw:<Plant x={9.7} z={6.7} size={1.3}/>},{x:-10,z:6.75,draw:<Plant x={-10} z={6.75} size={.9}/>},{x:3.65,z:7,draw:<Sofa/>},{x:3.25,z:4.55,draw:<g><Box x={3.25} z={4.55} y={.1} w={.22} d={.22} h={.73} top="#956b49" front="#74573a" side="#614932"/><Box x={3.25} z={4.55} y={.83} w={1.67} d={1.35} h={.10} top="#c9a46d" front="#9d7948" side="#85633d"/><Box x={3.1} z={4.40} y={.94} w={.5} d={.37} h={.06} top="#d5a794" front="#ad7b66" side="#946353"/></g>},{x:6.45,z:7.25,draw:<g><Box x={6.45} z={7.25} y={.08} w={.62} d={.62} h={.08} top="#a38c63" front="#7b6845" side="#685639"/><Box x={6.45} z={7.25} y={.16} w={.08} d={.08} h={2.2} top="#a3875d" front="#795d3d" side="#715d42"/><Box x={6.45} z={7.25} y={2.34} w={.84} d={.84} h={.53} top="#f4e0ad" front="#d4bd8b" side="#c3aa79"/></g>}];
+ GLASS_SECTIONS.forEach(([z,d])=>items.push({id:'glass'+z,x:PARTITION_X,z,draw:<GlassPartition z={z} d={d}/>}));
+ items.push({id:'meeting-table',x:MEETING_TABLE.x,z:MEETING_TABLE.z,draw:<MeetingTable/>});
+ MEETING_CHAIRS.forEach(([x,z],i)=>items.push({id:'meeting-chair'+i,x,z,draw:<MeetingChair x={x} z={z} index={i}/>}));
  desks.forEach(([x,z],i)=>items.push({x,z,draw:<Desk x={x} z={z} index={i} status={live?roster[i].status:"offline"} time={motion.reduced?0:Math.floor(motion.time*2)/2}/>}));
  const availableFlags=roster.map(a=>live&&isAvailable(a.status)&&!motion.reduced);
  availableFlags.forEach((available,i)=>{if(!available)breaks.current.delete(i);else if(!breaks.current.has(i))breaks.current.set(i,motion.time);});
@@ -118,26 +139,31 @@ export default function OfficeFallback({agents,connection,selected,onSelect,dark
  roster.forEach((a,i)=>{const available=availableFlags[i];const phase=visits.get(i)||(available?breakMotion(motion.time-breaks.current.get(i),i):{progress:0,interacting:false,moving:false});const home=HOME_SEATS[i],act=breakActivity(i,phase),spot=phase.social?phase.spot:act.position;const target=available&&(phase.moving&&!phase.returning||phase.interacting)?spot:home;const nav=navigate(paths.current[i],i,target,dt);const [x,z]=nav.position;const visual={...phase,activity:act.kind,gait:nav.gait,line:phase.social?phase.line:phase.elapsed%11<5?act.line:"",moving:nav.moving&&!nav.arrived,interacting:available&&phase.interacting&&nav.arrived,seated:nav.seated};items.push({id:a.agent_id,x,z:z+.1,draw:<Person agent={a} index={i} live={live} selected={selected} onSelect={onSelect} x={x} z={z} phase={visual}/>})});
  items.sort((a,b)=>a.x+a.z-b.x-b.z);
  return <div className={`fallback-office ${dark?'dark':''}`} data-renderer="2d"><svg viewBox="-20 -55 1060 755" preserveAspectRatio="xMidYMid meet" aria-label="Interactive isometric office, compatibility renderer" onWheel={e=>setView(v=>({...v,zoom:Math.max(.68,Math.min(2.1,v.zoom*(e.deltaY<0?1.07:1/1.07)))}))} onPointerDown={e=>{if(e.target.closest('[role=button]'))return;dragging.current={x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{if(!dragging.current)return;const matrix=e.currentTarget.getScreenCTM();const scale=matrix?1/matrix.a:1020/e.currentTarget.getBoundingClientRect().width;const dx=(e.clientX-dragging.current.x)*scale,dy=(e.clientY-dragging.current.y)*scale;dragging.current={x:e.clientX,y:e.clientY};setView(v=>({...v,x:v.x+dx,y:v.y+dy}))}} onPointerUp={()=>{dragging.current=null}} onPointerCancel={()=>{dragging.current=null}}>
- <defs><linearGradient id="officeBackdrop" x1="0" y1="0" x2="1" y2="1"><stop stopColor={dark?'#314744':'#e8dfc3'}/><stop offset="1" stopColor={dark?'#697d72':'#b8ad87'}/></linearGradient><filter id="roomShadow" x="-20%" y="-40%" width="150%" height="180%"><feDropShadow dx="5" dy="15" stdDeviation="14" floodColor="#3d453a" floodOpacity=".35"/></filter></defs>
+ <defs><linearGradient id="officeBackdrop" x1="0" y1="0" x2="1" y2="1"><stop stopColor={dark?'#314744':'#e5eeea'}/><stop offset="1" stopColor={dark?'#697d72':'#b1c5bd'}/></linearGradient><filter id="roomShadow" x="-20%" y="-40%" width="150%" height="180%"><feDropShadow dx="5" dy="15" stdDeviation="14" floodColor="#3d453a" floodOpacity=".35"/></filter></defs>
  <rect x="-20" y="-55" width="1060" height="755" fill="url(#officeBackdrop)"/>
  <g transform={`translate(${510+view.x} ${335+view.y}) scale(${view.zoom}) translate(-510 -335)`} className={dark?'fallback-night':''}>
- <g filter="url(#roomShadow)"><Box x={0} z={0} y={-.63} w={22.8} d={16.7} h={.66} top="#d8ae79" front="#7f6245" side="#654c38"/></g>
- {Array.from({length:22},(_,r)=>Array.from({length:8},(_,j)=>{const z=-8.15+r*.75,offset=r%2?.95:0,a=Math.max(-11.3,-11.3+j*3.05-offset),b=Math.min(11.3,-11.3+(j+1)*3.05-offset);return b>a?poly([[a,.045,z],[b-.035,.045,z],[b-.035,.045,z+.71],[a,.045,z+.71]],['#dfb981','#e9c58f','#e5bf87','#d5aa73','#edca98'][(r*3+j*2)%5],{key:`${r}-${j}`}):null}))}
- <Box x={0} z={-8.18} y={.03} w={22.7} d={.26} h={5.65} top="#f3e5bd" front="#dcd0ae" side="#beac8b"/>
- <Box x={-11.18} z={0} y={.03} w={.28} d={16.5} h={5.65} top="#f3e5bd" front="#c4b693" side="#d0c5a3"/>
- <Box x={0} z={-8.0} y={.1} w={22.5} d={.11} h={.24} top="#aa8254" front="#8d7150" side="#765b3b"/>
- <Box x={-11.0} z={0} y={.1} w={.13} d={16.3} h={.24} top="#aa8254" front="#8d7150" side="#765b3b"/>
- <Box x={1.7} z={-7.98} y={2} w={14.35} d={.18} h={3.35} top="#ad8759" front="#72523b" side="#593f2e"/>
- {poly([[-5.35,2.14,-7.86],[8.75,2.14,-7.86],[8.75,5.19,-7.86],[-5.35,5.19,-7.86]],dark?'#365b66':'#b5d9ce')}
+ <g filter="url(#roomShadow)"><Box x={0} z={0} y={-.63} w={22.8} d={16.7} h={.66} top="#aebfb8" front="#52696c" side="#455c62"/></g>
+ {Array.from({length:11},(_,r)=>Array.from({length:15},(_,j)=>{const x=-11.33+j*1.5,z=-8.25+r*1.5;return poly([[x,.045,z],[x+1.48,.045,z],[x+1.48,.045,z+1.48],[x,.045,z+1.48]],x<PARTITION_X?['#94a9a2','#9eb1a9','#9baeaa'][(r+j)%3]:['#bac9c3','#b2c2bc','#c0ccc6'][(r+j)%3],{key:`${r}-${j}`})}))}
+ <Box x={0} z={-8.18} y={.03} w={22.7} d={.26} h={5.65} top="#f9faf6" front="#e6ebe6" side="#b7c8c0"/>
+ <Box x={-11.18} z={0} y={.03} w={.28} d={16.5} h={5.65} top="#f9faf6" front="#dfe7e0" side="#c2d0c7"/>
+ <Box x={0} z={-8.0} y={.1} w={22.5} d={.11} h={.24} top="#a3b9ae" front="#849b94" side="#718d87"/>
+ <Box x={-11.0} z={0} y={.1} w={.13} d={16.3} h={.24} top="#a3b9ae" front="#849b94" side="#718d87"/>
+ <Box x={1.7} z={-7.98} y={2} w={14.35} d={.18} h={3.35} top="#e2ece8" front="#b7c9c4" side="#8ea9a6"/>
+ {poly([[-5.35,2.14,-7.86],[8.75,2.14,-7.86],[8.75,5.19,-7.86],[-5.35,5.19,-7.86]],dark?'#365b66':'#83c8d9')}
  {Array.from({length:14},(_,j)=>poly([[-5.2+j*.98,2.17,-7.82],[-4.5+j*.98,2.17,-7.82],[-4.5+j*.98,2.5+(j%4)*.18,-7.82],[-5.2+j*.98,2.5+(j%4)*.18,-7.82]],dark?'#536e71':['#91b2a1','#7d9f94','#a0bd9f'][j%3],{key:j}))}
- {Array.from({length:6},(_,j)=><g key={j}>{line([-5.4+j*2.84,2.09,-7.78],[-5.4+j*2.84,5.24,-7.78],'#886b49',5)}</g>)}{line([-5.4,3.9,-7.77],[8.8,3.9,-7.77],'#886b49',4)}
- <Box x={1.7} z={-7.79} y={1.94} w={14.7} d={.47} h={.17} top="#c09a67" front="#a17a4f" side="#805d3e"/>
- <Box x={-10.98} z={-5.5} y={.1} w={.11} d={2.48} h={3.73} top="#a98455" front="#96714a" side="#765236"/>
- <Box x={-10.84} z={-5.5} y={.14} w={.09} d={2.08} h={3.49} top="#b48c59" front="#a17b50" side="#ba905d"/>
+ {Array.from({length:6},(_,j)=><g key={j}>{line([-5.4+j*2.84,2.09,-7.78],[-5.4+j*2.84,5.24,-7.78],'#f0f4f1',5)}</g>)}{line([-5.4,3.9,-7.77],[8.8,3.9,-7.77],'#f0f4f1',4)}
+ <Box x={1.7} z={-7.79} y={1.94} w={14.7} d={.47} h={.17} top="#e8efeb" front="#bfcec7" side="#9bb5ad"/>
+ {Array.from({length:11},(_,row)=>Array.from({length:9},(_,col)=>{const x=-11.0+col*.87+(row%2)*.43,y=.25+row*.45;return x>-3.45?null:poly([[x,y,-7.96],[x+.83,y,-7.96],[x+.83,y+.40,-7.96],[x,y+.40,-7.96]],['#c4c9c3','#d1d4cf','#bcc5c2'][(row+col)%3],{key:`brick${row}-${col}`})}))}
+ {[-6.3,5.5].map(x=><g key={x}><Box x={x} z={-7.66} y={5.15} w={2.05} d={.46} h={.56} top="#f9fbf7" front="#edf3ed" side="#b7c9c3"/><Box x={x} z={-7.40} y={5.23} w={1.86} d={.06} h={.10} top="#91a9a2" front="#8c9c95" side="#869c96"/></g>)}
+ <Box x={-10.98} z={-5.5} y={.1} w={.11} d={2.48} h={3.73} top="#9ab1ac" front="#778e89" side="#607d7b"/>
+ <Box x={-10.84} z={-5.5} y={.14} w={.09} d={2.08} h={3.49} top="#c4d2cb" front="#a9beb5" side="#8fa9a4"/>
  <circle cx={p(-10.76,1.8,-4.7)[0]} cy={p(-10.76,1.8,-4.7)[1]} r="3.8" fill="#e4c47e"/>
- <g transform={`translate(${p(-10.95,4.2,-1.05).join(' ')}) matrix(1 -.48 0 1 0 0)`}><rect x="-57" y="-28" width="114" height="56" rx="2" fill="#eee2bf" stroke="#a68b5b" strokeWidth="3"/><text x="0" y="-3" textAnchor="middle" fill="#335949" fontSize="12" fontWeight="900">KYLE'S DOMAIN</text><text x="0" y="12" textAnchor="middle" fill="#ac7b4a" fontSize="6.4" fontWeight="700" letterSpacing="2">AI WORKSPACE</text></g>
- <g transform={`translate(${p(-10.94,4.35,3.05).join(' ')}) matrix(1 -.48 0 1 0 0)`}><circle r="14" fill="#e9dfb5" stroke="#8b6946" strokeWidth="3"/><path d="M0,-9 V0 L7,4" fill="none" stroke="#597064" strokeWidth="2" strokeLinecap="round"/></g>
- <Carpet x={3.45} z={5.2} w={8.2} d={4.65}/><Carpet x={-6.4} z={2.05} w={4.7} d={4.0} color="#cbb795"/>
+ <g transform={`translate(${p(-10.95,4.6,-1.80).join(' ')}) matrix(1 -.48 0 1 0 0)`}><rect x="-48" y="-23" width="96" height="46" rx="2" fill="#f3f6ef" stroke="#8ea8a0" strokeWidth="3"/><text x="0" y="-3" textAnchor="middle" fill="#335949" fontSize="10.5" fontWeight="900">KYLE'S DOMAIN</text><text x="0" y="12" textAnchor="middle" fill="#65878b" fontSize="6.4" fontWeight="700" letterSpacing="2">AI WORKSPACE</text></g>
+ <g transform={`translate(${p(-10.94,4.63,-5.5).join(' ')}) matrix(1 -.48 0 1 0 0)`}><circle r="14" fill="#e9dfb5" stroke="#8b6946" strokeWidth="3"/><path d="M0,-9 V0 L7,4" fill="none" stroke="#597064" strokeWidth="2" strokeLinecap="round"/></g>
+ <g transform={`translate(${p(-10.95,4.75,5.12).join(' ')}) matrix(1 -.48 0 1 0 0)`}><rect x="-53" y="-22" width="106" height="44" rx="2" fill="#f7faf5" stroke="#86a29b" strokeWidth="2"/><text x="0" y="-2" textAnchor="middle" fill="#365951" fontSize="11" fontWeight="900">MEETING ROOM</text><text x="0" y="12" textAnchor="middle" fontSize="6.5" fill="#78918b" letterSpacing="1.5">COLLABORATION</text></g>
+ <Box x={-10.89} z={1.93} y={3.02} w={.08} d={3.0} h={1.56} top="#fffefa" front="#edf4ef" side="#acc2b8"/>
+ {Array.from({length:4},(_,j)=><g key={j}>{line([-10.83,4.25-j*.30,.96+j*.1],[-10.83,4.25-j*.30,2.73-j*.12],'#7fa39a',1.4)}</g>)}
+ <Carpet x={3.45} z={5.2} w={8.2} d={4.65}/>
  {items.map((o,i)=><g key={o.id||o.draw.type.name+':'+o.x+':'+o.z}>{o.draw}</g>)}
  </g></svg><div className="fallback-badge">◇ &nbsp;2D compatibility view</div></div>;
 }
