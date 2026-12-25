@@ -81,7 +81,20 @@ export function clearFloor(x,z,i,space=.31){
   if(x < -10.75+space||x > 10.74-space||z < -7.72+space||z > 7.81-space)return false;
   return ![...furnishing,...chairs.filter((_,j)=>j!==i)].some(([l,t,r,b])=>x>l-space&&x<r+space&&z>t-space&&z<b+space);
 }
-const lineClear=(a,b,i)=>{const n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.12));for(let j=0;j<=n;j++){const t=j/n;if(!clearFloor(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,i))return false;}return true;};
+// Exact segment-versus-expanded-rectangle intersection, including corner grazing.
+const lineClear=(a,b,i)=>{
+  if(!clearFloor(...a,i)||!clearFloor(...b,i))return false;
+  for(const r of [...furnishing,...chairs.filter((_,j)=>j!==i)]){
+    let lo=0,hi=1;
+    for(let k=0;k<2;k++){
+      const low=r[k]-.315,high=r[k+2]+.315,d=b[k]-a[k];
+      if(Math.abs(d)<1e-9){if(a[k]<low||a[k]>high){lo=1;hi=0;break;}}
+      else{const t0=(low-a[k])/d,t1=(high-a[k])/d;lo=Math.max(lo,Math.min(t0,t1));hi=Math.min(hi,Math.max(t0,t1));if(lo>hi)break;}
+    }
+    if(lo<=hi)return false;
+  }
+  return true;
+};
 // Sofa entry is approached from the unobstructed front; only the assigned seat is a permitted endpoint.
 const sofaSeat=BREAK_SPOTS[0],sofaEntry=[3.65,6.02];
 const at=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<.03;

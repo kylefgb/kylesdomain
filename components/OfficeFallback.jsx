@@ -48,7 +48,7 @@ function Coffee(){return <g><Box x={-10.35} z={-1.5} y={.1} w={1.1} d={2.45} h={
 function Water(){return <g><Box x={-10.2} z={3.1} y={.1} w={.83} d={.85} h={1.55} top="#e9e4cf" front="#e0dcc8" side="#b7c2b4"/><Box x={-9.77} z={3.1} y={.90} w={.04} d={.44} h={.47} top="#617e6c" front="#607e6c" side="#638e79"/><Box x={-10.2} z={3.1} y={1.65} w={.53} d={.54} h={.65} top="#b4d9d3" front="#81b9b9" side="#6da7aa"/></g>}
 function Person({agent,index,live,selected,onSelect,x,z,phase}){
  const state=live?agent.status:'offline',busy=isBusy(state),available=isAvailable(state),interacting=available&&phase.interacting,moving=phase.moving,activity=phase.social?'talk':agent.spot,sitting=phase.seated===true;
- const [px,py]=p(x,sitting?.55:.08,z);
+ const [px,py]=p(x,sitting?.14:.08,z);
  const skin=['#c68c68','#dba577','#dca47a','#d1a07c','#c88c65','#e1b38a'][index];
  const hair=['#2f302a','#44352b','#4d352b','#372c24','#35392d','#5a4630'][index];
  const shirt=agent.theme;
@@ -58,8 +58,8 @@ function Person({agent,index,live,selected,onSelect,x,z,phase}){
  return <g transform={`translate(${px} ${py})`} className={`fallback-person ${busy&&sitting?'working':interacting?'available':moving?'walking':''} ${interacting?activity:''} ${phase.social?'social':''} ${phase.social&&phase.side===1?'facing-left':'facing-right'} ${sitting?'seated':''}`} style={{'--phase':`${index*.11}s`}} onClick={e=>{e.stopPropagation();onSelect(agent.agent_id)}} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onSelect(agent.agent_id)}}} tabIndex="0" role="button" aria-label={`${agent.display_name}, ${label}`}>
   <rect x="-29" y="-76" width="58" height="81" fill="transparent"/><ellipse rx="24" ry="9" cy="1" fill={sel?'#f4e1b3':'#454b3e'} opacity={sel?.66:.16} stroke={sel?shirt:'none'} strokeWidth="2"/>
   <g className="fallback-person-body" opacity={(!live||state==='offline'||state==='stale')?.67:1}>
-   <path d="M-14,-29 L-13,-5 Q-10,0 -5,-4 L0,-19 L7,-4 Q12,0 15,-7 L14,-29Z" fill="#414e46"/>
-   <path d="M-15,-8 L-6,-8 L-4,-3 L-16,0Z M7,-8 L16,-8 L18,-3 L7,0Z" fill="#303b35"/>
+   <path d={sitting?"M-14,-29 L-14,-18 Q-14,-12 -5,-12 L-5,-3 L2,-3 L4,-15 Q8,-21 14,-21 L14,-29Z M6,-25 L12,-17 L12,-7 L19,-7 L19,-18 L16,-29Z":"M-14,-29 L-13,-5 Q-10,0 -5,-4 L0,-19 L7,-4 Q12,0 15,-7 L14,-29Z"} fill="#414e46"/>
+   <path d={sitting?"M-5,-5 L3,-5 L5,0 L-8,0Z M12,-9 L20,-9 L23,-4 L12,-3Z":"M-15,-8 L-6,-8 L-4,-3 L-16,0Z M7,-8 L16,-8 L18,-3 L7,0Z"} fill="#303b35"/>
    <path d="M-15,-42 Q0,-48 15,-42 L17,-25 Q0,-19 -17,-25Z" fill={shirt}/>
    <g className="fallback-arm a"><path d="M-14,-41 L-21,-28" stroke={shirt} strokeWidth="8" strokeLinecap="round"/><path d="M-21,-28 L-12,-22" stroke={skin} strokeWidth="7" strokeLinecap="round"/></g>
    <g className="fallback-arm b"><path d="M14,-41 L21,-28" stroke={shirt} strokeWidth="8" strokeLinecap="round"/><path d="M21,-28 L13,-22" stroke={skin} strokeWidth="7" strokeLinecap="round"/></g>
