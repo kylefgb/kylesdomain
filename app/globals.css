@@ -47,3 +47,8 @@
 .fallback-person.seated .fallback-person-body{transform:translateY(5px)}
 @keyframes office-walk{to{transform:translateY(-2px) rotate(1deg)}}
 @media(prefers-reduced-motion:reduce){.fallback-person.walking .fallback-person-body,.fallback-person.walking .fallback-arm{animation:none!important}}
+.fallback-person.available.social.facing-right .fallback-face{transform:translateX(3px)}
+.fallback-person.available.social.facing-left .fallback-face{transform:translateX(-3px)}
+.fallback-person.available.social.facing-right .fallback-arm.b{animation:office-gesture 1.4s ease-in-out var(--phase) infinite alternate}
+.fallback-person.available.social.facing-left .fallback-arm.a{animation:office-gesture 1.7s ease-in-out var(--phase) infinite alternate-reverse}
+@media(prefers-reduced-motion:reduce){.fallback-person.available.social .fallback-arm{animation:none!important}}

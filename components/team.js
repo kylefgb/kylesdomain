@@ -28,3 +28,89 @@ export function breakMotion(elapsed,i){
   const progress=phase<7?phase/7:phase<16?1:phase<23?1-(phase-16)/7:0;
   return {progress,interacting:phase>=7&&phase<16,moving:phase<7||(phase>=16&&phase<23),returning:phase>=16&&phase<23};
 }
+
+// Pure visual social break coordination. Only available avatars may participate.
+export function socialVisit(t,available,breaks,state){
+  if(!state.initialized){state.initialized=true;state.next=t+18;state.visit=null;state.round=0;}
+  if(state.visit){
+    const v=state.visit,elapsed=t-v.start;
+    if(v.pair.some(i=>!available[i])||elapsed>=21){
+      for(const i of v.pair)if(available[i])breaks.set(i,t);
+      state.visit=null;state.next=t+28;
+    }else{
+      const progress=elapsed<6?elapsed/6:elapsed<15?1:1-(elapsed-15)/6;
+      const phase={progress,interacting:elapsed>=6&&elapsed<15,moving:elapsed<6||elapsed>=15,returning:elapsed>=15,social:true};
+      return new Map(v.pair.map((i,side)=>[i,{...phase,side}]));
+    }
+  }
+  if(t>=state.next){
+    const ready=available.flatMap((a,i)=>a&&breaks.has(i)&&!breakMotion(t-breaks.get(i),i).moving&&breakMotion(t-breaks.get(i),i).progress===0?[i]:[]);
+    if(ready.length>=2){
+      const a=state.round%ready.length,b=(a+1+(state.round%Math.max(1,ready.length-1)))%ready.length;
+      state.visit={pair:[ready[a],ready[b]],start:t};state.round++;
+      return new Map(state.visit.pair.map((i,side)=>[i,{progress:0,interacting:false,moving:true,returning:false,social:true,side}]));
+    }
+    state.next=t+2;
+  }
+  return new Map();
+}
+export const MEETING_SPOTS=[[-.85,1.65],[.85,1.65]];
+
+export const DESK_STYLES=[
+  {top:'#9b6948',edge:'#75492f',leg:'#69422f',chair:'#806c51',mat:'#bda88d',kind:'executive',width:3.66,monitor:[-.40,.88]},
+  {top:'#e4be83',edge:'#b38b57',leg:'#536b60',chair:'#658276',mat:'#9fb6a2',kind:'research',width:3.52,monitor:[-.40]},
+  {top:'#e9d6c8',edge:'#ba958c',leg:'#925e70',chair:'#917183',mat:'#cba2b3',kind:'studio',width:3.52,monitor:[-.40]},
+  {top:'#667c83',edge:'#465e66',leg:'#344950',chair:'#9f885c',mat:'#aababb',kind:'analytics',width:3.52,monitor:[-.40,.88]},
+  {top:'#bfd1dc',edge:'#7b9ab3',leg:'#526b89',chair:'#698298',mat:'#a7bdd2',kind:'planning',width:3.52,monitor:[-.40]},
+  {top:'#acb795',edge:'#758a66',leg:'#536b4e',chair:'#6d8c65',mat:'#b4c2a5',kind:'quality',width:3.52,monitor:[-.40,.88]}
+];
+export const DESK_POSITIONS=[[-6.4,1.4],[-7.2,-5.1],[-2.45,-5.1],[2.3,-5.1],[7.05,-5.1],[5.55,.4]];
+export const BREAK_SPOTS=[[3.65,6.95],[-8.7,-1.5],[-8.8,3.15],[9.0,-2.65],[1.55,5.1],[7.4,5.85]];
+export const HOME_SEATS=DESK_POSITIONS.map(([x,z])=>[x,z+1.55]);
+const rect=(x,z,w,d)=>[x-w/2,z-d/2,x+w/2,z+d/2];
+const furnishing=[
+  ...DESK_POSITIONS.map(([x,z],i)=>rect(x,z,DESK_STYLES[i].width,1.55)),
+  rect(-10.35,-1.5,1.1,2.45),rect(-10.2,3.1,.9,.9),
+  rect(10.15,-2,1.2,2.9),rect(3.65,7,3.65,1.22),
+  rect(3.25,4.55,1.9,1.9),rect(1.4,6.1,1.1,1.1),
+  rect(5.95,6.75,.86,.86),rect(6.45,7.25,.7,.7),
+  ...[[-10,-6.9],[10.2,-6.7],[9.7,6.7],[-10,6.75]].map(([x,z])=>rect(x,z,.9,.9))
+];
+const chairs=HOME_SEATS.map(([x,z])=>rect(x,z,1.02,.90));
+export function clearFloor(x,z,i,space=.31){
+  if(x < -10.75+space||x > 10.74-space||z < -7.72+space||z > 7.81-space)return false;
+  return ![...furnishing,...chairs.filter((_,j)=>j!==i)].some(([l,t,r,b])=>x>l-space&&x<r+space&&z>t-space&&z<b+space);
+}
+const lineClear=(a,b,i)=>{const n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.12));for(let j=0;j<=n;j++){const t=j/n;if(!clearFloor(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,i))return false;}return true;};
+// Sofa entry is approached from the unobstructed front; only the assigned seat is a permitted endpoint.
+const sofaSeat=BREAK_SPOTS[0],sofaEntry=[3.65,6.02];
+const at=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<.03;
+export function walkPath(start,end,i){
+  const fromSofa=at(start,sofaSeat)||(!clearFloor(...start,i)&&Math.abs(start[0]-sofaSeat[0])<.08&&start[1]>=sofaEntry[1]&&start[1]<=sofaSeat[1]);
+  const toSofa=at(end,sofaSeat);
+  const a=fromSofa?sofaEntry:start,b=toSofa?sofaEntry:end;
+  let path;
+  if(lineClear(a,b,i))path=[b];
+  else{
+    const step=.25,key=(x,z)=>x+','+z,grid=(p)=>[Math.round(p[0]/step),Math.round(p[1]/step)],world=(g)=>g.map(v=>v*step);
+    function nearest(p){const [x,z]=grid(p);let best=null,dist=Infinity;for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++){const q=[x+dx,z+dz],w=world(q),d=Math.hypot(w[0]-p[0],w[1]-p[1]);if(d<dist&&lineClear(p,w,i)){best=q;dist=d;}}return best;}
+    const source=nearest(a),dest=nearest(b);
+    if(!source||!dest)return [];
+    const k0=key(...source),kd=key(...dest),open=[{g:source,c:0,f:Math.hypot(source[0]-dest[0],source[1]-dest[1])}],cost=new Map([[k0,0]]),parent=new Map();let found=false;
+    while(open.length){open.sort((a,b)=>b.f-a.f);const cur=open.pop(),k=key(...cur.g);if(cur.c!==cost.get(k))continue;if(k===kd){found=true;break;}
+      for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const g=[cur.g[0]+dx,cur.g[1]+dz],kk=key(...g),c=cur.c+Math.hypot(dx,dz);if(c>=(cost.get(kk)??Infinity)||!lineClear(world(cur.g),world(g),i))continue;cost.set(kk,c);parent.set(kk,k);open.push({g,c,f:c+Math.hypot(g[0]-dest[0],g[1]-dest[1])});}
+    }
+    if(!found)return [];
+    const raw=[b];let k=kd;while(k!==k0){raw.push(world(k.split(',').map(Number)));k=parent.get(k);}raw.push(world(source));raw.reverse();
+    path=[];let anchor=a;for(let j=0;j<raw.length;){let q=raw.length-1;while(q>j&&!lineClear(anchor,raw[q],i))q--;path.push(raw[q]);anchor=raw[q];j=q+1;}
+  }
+  return [...(fromSofa?[sofaEntry]:[]),...path,...(toSofa?[sofaSeat]:[])];
+}
+export function navigate(state,i,target,dt){
+  if(!state.position)state.position=[...HOME_SEATS[i]];
+  if(!state.target||!at(state.target,target)){state.target=[...target];state.path=walkPath(state.position,target,i);}
+  let remaining=dt*3.8;
+  const prev=[...state.position];
+  while(state.path?.length&&remaining>0){const q=state.path[0],d=Math.hypot(q[0]-state.position[0],q[1]-state.position[1]);if(d<=remaining){state.position=[...q];state.path.shift();remaining-=d;}else{state.position=state.position.map((v,j)=>v+(q[j]-v)*remaining/d);remaining=0;}}
+  return {position:state.position,moving:Math.hypot(state.position[0]-prev[0],state.position[1]-prev[1])>.001,arrived:at(state.position,target),seated:at(state.position,HOME_SEATS[i])||i===0&&at(state.position,sofaSeat)};
+}

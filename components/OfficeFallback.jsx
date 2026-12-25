@@ -1,9 +1,9 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
-import {TEAM,STATUS,isBusy,isAvailable,breakMotion} from './team';
+import {TEAM,STATUS,isBusy,isAvailable,breakMotion,socialVisit,MEETING_SPOTS,DESK_STYLES,DESK_POSITIONS,BREAK_SPOTS,HOME_SEATS,navigate} from './team';
 
-const desks=[[-6.4,1.4],[-7.2,-5.1],[-2.45,-5.1],[2.3,-5.1],[7.05,-5.1],[5.55,.4]];
-const activities=[[3.65,6.7],[-8.7,-1.5],[-8.8,3.15],[9.15,-.6],[1.55,5.1],[7.4,5.85]];
+const desks=DESK_POSITIONS;
+const activities=BREAK_SPOTS;
 const p=(x,y,z)=>[510+x*27-z*25,390+x*12+z*12-y*33];
 const points=vertices=>vertices.map(v=>p(...v).join(',')).join(' ');
 const poly=(vertices,fill,extra={})=><polygon points={points(vertices)} fill={fill} {...extra}/>;
@@ -14,13 +14,15 @@ function Box({x=0,y=0,z=0,w=1,h=1,d=1,top='#d5b380',front='#a9784e',side='#90613
 }
 function Carpet({x,z,w,d,color='#899e80'}){return <g><Box x={x} z={z} y={.04} w={w} d={d} h={.035} top={color} front="#7e8c71" side="#7e8c71"/>{Array.from({length:8},(_,j)=><g key={j}>{line([x-w/2+.15+j*(w-.3)/7,.085,z-d/2+.14],[x-w/2+.15+j*(w-.3)/7,.085,z+d/2-.14],'#e3d6b3',1)}</g>)}</g>}
 function Plant({x,z,size=1}){const [px,py]=p(x,.04,z);return <g transform={`translate(${px} ${py}) scale(${size})`}><ellipse rx="15" ry="6" fill="#3e3e2e" opacity=".16"/><path d="M-11,-1 L-9,-19 Q0,-23 10,-19 L11,-1 Q0,4 -11,-1" fill="#ad7652"/><ellipse cy="-19" rx="10.5" ry="4" fill="#624e35"/>{Array.from({length:7},(_,i)=>{const angle=(-75+i*24)*Math.PI/180,h=22+(i%3)*9,ex=Math.sin(angle)*h*.74,ey=-19-Math.cos(angle)*h;return <g key={i}><path d={`M0,-19 Q${(ex*.35)},${ey+12} ${ex},${ey}`} stroke="#66834f" strokeWidth="2" fill="none"/><ellipse cx={ex} cy={ey} rx="5" ry="12" transform={`rotate(${(i-3)*22} ${ex} ${ey})`} fill={['#769661','#4d7454','#91a96e'][i%3]}/></g>})}</g>}
-function Desk({x,z,index,active}){return <g>
+function Desk({x,z,index,active}){const style=DESK_STYLES[index];return <g data-desk-style={style.kind}>
  <Box x={x} z={z+1.55} y={.12} w={.34} d={.34} h={.50} top="#63786a" front="#536356" side="#3c5146"/>
- <Box x={x} z={z+1.55} y={.68} w={.9} d={.82} h={.17} top="#82917e" front="#5e7466" side="#50675b"/>
- <Box x={x} z={z+1.94} y={.76} w={.9} d={.18} h={.8} top="#a4b29a" front="#657e6d" side="#4c6955"/>
- {[-1.48,1.48].flatMap((dx,i)=>[-.61,.61].map((dz,j)=><Box key={`${i}${j}`} x={x+dx} z={z+dz} y={.12} w={.15} d={.15} h={1.36} top="#b18a5b" front="#8e603a" side="#755234"/>))}
- <Box x={x} z={z} y={1.45} w={3.5} d={1.55} h={.20} top="#e3b87f" front="#ba8954" side="#a06d42"/>
- {[-.40,...(index===0||index===5?[.94]:[])].map((dx,j)=><g key={j}>
+ <Box x={x} z={z+1.55} y={.68} w={.9} d={.82} h={.17} top={style.chair} front={style.leg} side={style.edge}/>
+ <Box x={x} z={z+1.94} y={.76} w={.9} d={.18} h={.8} top={style.mat} front={style.chair} side={style.leg}/>
+ {[-1.48,1.48].flatMap((dx,i)=>[-.61,.61].map((dz,j)=><Box key={`${i}${j}`} x={x+dx} z={z+dz} y={.12} w={.15} d={.15} h={1.36} top={style.top} front={style.leg} side={style.edge}/>))}
+ {(index===0||index===5)&&<g>{[0,1,2].map(j=><Box key={j} x={x+(index===0?-1.23:1.23)} z={z+.05} y={.18+j*.40} w={.64} d={1.18} h={.36} top={style.top} front={style.edge} side={style.leg}/> )}</g>}
+ <Box x={x} z={z} y={1.45} w={style.width} d={1.55} h={.20} top={style.top} front={style.edge} side={style.leg}/>
+ <Box x={x-.12} z={z+.33} y={1.65} w={1.25} d={.70} h={.015} top={style.mat} front={style.mat} side={style.mat}/>
+ {style.monitor.map((dx,j)=><g key={j}>
   <Box x={x+dx} z={z-.33} y={1.65} w={.8} d={.52} h={.07} top="#677b71" front="#41564d" side="#30483e"/>
   <Box x={x+dx} z={z-.38} y={1.70} w={.15} d={.14} h={.33} top="#63786f" front="#3f5b4d" side="#30493b"/>
   <Box x={x+dx} z={z-.39} y={2.02} w={j?.93:1.36} d={.12} h={j?.62:.87} top="#63766d" front="#334a40" side="#22392e"/>
@@ -31,6 +33,11 @@ function Desk({x,z,index,active}){return <g>
  {Array.from({length:7},(_,j)=><g key={j}>{line([x-.68+j*.14,1.7,z+.25],[x-.68+j*.14,1.7,z+.47],'#a0aa98',1.2)}</g>)}
  <Box x={x+.64} z={z+.38} y={1.65} w={.24} d={.34} h={.09} top="#78887c" front="#627165" side="#455c50"/>
  <Box x={x+1.24} z={z+.38} y={1.65} w={.39} d={.47} h={.04} top="#f5e9ca" front="#ab9b7e" side="#ab9b7e"/>
+ {index===1&&[0,1,2,3].map(j=><Box key={j} x={x+1.05+j*.16} z={z-.34} y={1.65} w={.15} d={.30} h={.32+(j%2)*.09} top={['#608b7b','#d5b67a','#8c705d','#c5cbac'][j]} front={style.edge} side={style.leg}/>)}
+ {index===2&&<Box x={x+1.10} z={z+.33} y={1.70} w={.58} d={.43} h={.055} top="#3d5158" front="#bf91b1" side="#925e70"/>}
+ {index===3&&<Box x={x+1.35} z={z+.39} y={1.70} w={.33} d={.43} h={.13} top="#b6c8c5" front="#617f7b" side="#465e66"/>}
+ {index===4&&<g><Box x={x+1.06} z={z+.33} y={1.70} w={.76} d={.47} h={.04} top="#f5ecd1" front="#8fa9c9" side="#7b9ab3"/>{[0,1,2].map(j=><g key={j}>{line([x+.80,1.75,z+.18+j*.12],[x+1.32,1.75,z+.18+j*.12],'#7899bc',1.4)}</g>)}</g>}
+ {index===5&&<g><Box x={x-1.26} z={z-.39} y={1.65} w={.28} d={.28} h={.24} top="#d9c7a5" front="#c5b08b" side="#a89677"/>{[0,1,2].map(j=><ellipse key={j} cx={p(x-1.26,2.10,z-.39)[0]+(j-1)*5} cy={p(x-1.26,2.10,z-.39)[1]+(j%2)*4} rx="5" ry="9" transform={`rotate(${(j-1)*28} ${p(x-1.26,2.10,z-.39)[0]+(j-1)*5} ${p(x-1.26,2.10,z-.39)[1]+(j%2)*4})`} fill={['#78985d','#557e50','#9bb47b'][j]}/>)}</g>}
  <Box x={x-1.29} z={z+.21} y={1.65} w={.16} d={.19} h={.19} top="#52694e" front="#d8cda8" side="#b0a982"/>
  </g>}
 function Bookshelf(){return <g><Box x={10.48} z={-2.0} y={.1} w={.77} d={2.9} h={3.6} top="#bd925e" front="#956b41" side="#a47c4f"/>{Array.from({length:4},(_,row)=><g key={row}><Box x={10.04} z={-2} y={.22+row*.86} w={.75} d={2.8} h={.1} top="#d3a56d" front="#986d40" side="#a77c4b"/>{Array.from({length:7},(_,j)=><Box key={j} x={9.93} z={-3.1+j*.34} y={.34+row*.86} w={.40} d={.25} h={.44+(row+j)%3*.1} top={['#a6b69c','#d0b275','#bd8b80','#809caf'][j%4]} front={['#749786','#a78f55','#99645e','#69868f'][j%4]} side="#977c58"/>)}</g>)}</g>}
@@ -40,7 +47,7 @@ function Sofa(){return <g><Box x={3.65} z={7} y={.25} w={3.65} d={1.23} h={.45} 
 function Coffee(){return <g><Box x={-10.35} z={-1.5} y={.1} w={1.1} d={2.45} h={1.37} top="#d5a975" front="#9b724c" side="#ac845a"/><Box x={-10.35} z={-2.0} y={1.47} w={.64} d={.7} h={.72} top="#657c6d" front="#33493f" side="#4c6659"/><Box x={-10.0} z={-2.0} y={1.50} w={.12} d={.32} h={.36} top="#b2b7a2" front="#657c6d" side="#233d31"/>{[0,1,2].map(j=><Box key={j} x={-10.25} z={-.45-j*.27} y={1.47} w={.19} d={.20} h={.2} top="#73664e" front="#f4e7c9" side="#c7bb9f"/>)}</g>}
 function Water(){return <g><Box x={-10.2} z={3.1} y={.1} w={.83} d={.85} h={1.55} top="#e9e4cf" front="#e0dcc8" side="#b7c2b4"/><Box x={-9.77} z={3.1} y={.90} w={.04} d={.44} h={.47} top="#617e6c" front="#607e6c" side="#638e79"/><Box x={-10.2} z={3.1} y={1.65} w={.53} d={.54} h={.65} top="#b4d9d3" front="#81b9b9" side="#6da7aa"/></g>}
 function Person({agent,index,live,selected,onSelect,x,z,phase}){
- const state=live?agent.status:'offline',busy=isBusy(state),available=isAvailable(state),interacting=available&&phase.interacting,moving=available&&phase.moving,sitting=!moving&&!interacting||interacting&&agent.spot==='lounge';
+ const state=live?agent.status:'offline',busy=isBusy(state),available=isAvailable(state),interacting=available&&phase.interacting,moving=phase.moving,activity=phase.social?'talk':agent.spot,sitting=phase.seated===true;
  const [px,py]=p(x,sitting?.55:.08,z);
  const skin=['#c68c68','#dba577','#dca47a','#d1a07c','#c88c65','#e1b38a'][index];
  const hair=['#2f302a','#44352b','#4d352b','#372c24','#35392d','#5a4630'][index];
@@ -48,7 +55,7 @@ function Person({agent,index,live,selected,onSelect,x,z,phase}){
  const label=live?STATUS[state]?.label:'Unknown';
  const width=Math.max(62,agent.display_name.length*6+label.length*5+20);
  const sel=selected===agent.agent_id;
- return <g transform={`translate(${px} ${py})`} className={`fallback-person ${busy?'working':interacting?'available':moving?'walking':''} ${interacting?agent.spot:''} ${sitting?'seated':''}`} style={{'--phase':`${index*.11}s`}} onClick={e=>{e.stopPropagation();onSelect(agent.agent_id)}} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onSelect(agent.agent_id)}}} tabIndex="0" role="button" aria-label={`${agent.display_name}, ${label}`}>
+ return <g transform={`translate(${px} ${py})`} className={`fallback-person ${busy&&sitting?'working':interacting?'available':moving?'walking':''} ${interacting?activity:''} ${phase.social?'social':''} ${phase.social&&phase.side===1?'facing-left':'facing-right'} ${sitting?'seated':''}`} style={{'--phase':`${index*.11}s`}} onClick={e=>{e.stopPropagation();onSelect(agent.agent_id)}} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onSelect(agent.agent_id)}}} tabIndex="0" role="button" aria-label={`${agent.display_name}, ${label}`}>
   <rect x="-29" y="-76" width="58" height="81" fill="transparent"/><ellipse rx="24" ry="9" cy="1" fill={sel?'#f4e1b3':'#454b3e'} opacity={sel?.66:.16} stroke={sel?shirt:'none'} strokeWidth="2"/>
   <g className="fallback-person-body" opacity={(!live||state==='offline'||state==='stale')?.67:1}>
    <path d="M-14,-29 L-13,-5 Q-10,0 -5,-4 L0,-19 L7,-4 Q12,0 15,-7 L14,-29Z" fill="#414e46"/>
@@ -57,10 +64,10 @@ function Person({agent,index,live,selected,onSelect,x,z,phase}){
    <g className="fallback-arm a"><path d="M-14,-41 L-21,-28" stroke={shirt} strokeWidth="8" strokeLinecap="round"/><path d="M-21,-28 L-12,-22" stroke={skin} strokeWidth="7" strokeLinecap="round"/></g>
    <g className="fallback-arm b"><path d="M14,-41 L21,-28" stroke={shirt} strokeWidth="8" strokeLinecap="round"/><path d="M21,-28 L13,-22" stroke={skin} strokeWidth="7" strokeLinecap="round"/></g>
    <ellipse cy="-54" rx="15" ry="16" fill={skin}/><path d="M-15,-54 Q-18,-69 -4,-71 Q18,-73 16,-53 L9,-60 Q-7,-60 -12,-55Z" fill={hair}/>
-   <ellipse cx="-6" cy="-52" rx="1.7" ry="2" fill="#35443b"/><ellipse cx="6" cy="-52" rx="1.7" ry="2" fill="#35443b"/><path d="M-3,-46 Q0,-44 3,-46" stroke="#8c594f" fill="none" strokeLinecap="round"/>
+   <g className="fallback-face"><ellipse cx="-6" cy="-52" rx="1.7" ry="2" fill="#35443b"/><ellipse cx="6" cy="-52" rx="1.7" ry="2" fill="#35443b"/><path d="M-3,-46 Q0,-44 3,-46" stroke="#8c594f" fill="none" strokeLinecap="round"/></g>
    {(index===0||index===4)&&<g fill="none" stroke="#4b5548" strokeWidth="1.5"><rect x="-10" y="-56" width="8" height="8" rx="2"/><rect x="2" y="-56" width="8" height="8" rx="2"/><path d="M-2,-52 H2"/></g>}
-   {interacting&&['coffee','water'].includes(agent.spot)&&<g className="fallback-mug"><rect x="11" y="-36" width="10" height="12" rx="2" fill="#f5e4be"/><path d="M21,-34 Q29,-34 21,-27" fill="none" stroke="#f8edc9" strokeWidth="2"/></g>}
-   {interacting&&['books','table'].includes(agent.spot)&&<g><path d="M-15,-29 L0,-25 L15,-29 L12,-39 L0,-35 L-12,-39Z" fill="#e9e1b9"/><path d="M0,-35 V-25" stroke="#998956"/></g>}
+   {interacting&&['coffee','water'].includes(activity)&&<g className="fallback-mug"><rect x="11" y="-36" width="10" height="12" rx="2" fill="#f5e4be"/><path d="M21,-34 Q29,-34 21,-27" fill="none" stroke="#f8edc9" strokeWidth="2"/></g>}
+   {interacting&&['books','table'].includes(activity)&&<g><path d="M-15,-29 L0,-25 L15,-29 L12,-39 L0,-35 L-12,-39Z" fill="#e9e1b9"/><path d="M0,-35 V-25" stroke="#998956"/></g>}
   </g>
   <g transform={`translate(${-width/2} -99)`}>
    <path d={`M${width/2-4},20 L${width/2},25 L${width/2+4},20`} fill="#263d34"/>
@@ -72,14 +79,18 @@ function Person({agent,index,live,selected,onSelect,x,z,phase}){
 }
 export default function OfficeFallback({agents,connection,selected,onSelect,dark,command}){
  const [view,setView]=useState({x:0,y:0,zoom:1});const dragging=useRef(null);
- const [motion,setMotion]=useState({time:0,reduced:true});const breaks=useRef(new Map());
+ const [motion,setMotion]=useState({time:0,reduced:true});const breaks=useRef(new Map()),socialState=useRef({}),paths=useRef(TEAM.map(()=>({}))),lastTick=useRef(0);
  useEffect(()=>{const media=window.matchMedia('(prefers-reduced-motion: reduce)');const tick=()=>setMotion({time:performance.now()/1000,reduced:media.matches});tick();const timer=setInterval(tick,200);return()=>clearInterval(timer)},[]);
  useEffect(()=>{if(!command.id)return;setView(v=>command.kind==='reset'?{x:0,y:0,zoom:1}:command.kind==='in'||command.kind==='out'?{...v,zoom:Math.max(.68,Math.min(2.1,v.zoom*(command.kind==='in'?1.15:1/1.15)))}:{...v,x:v.x+(command.kind==='left'?50:-50)})},[command]);
  const live=connection==='live';
  const roster=TEAM.map(t=>agents.find(a=>a.agent_id===t.agent_id)||t);
  const items=[{x:-10,z:-6.9,draw:<Plant x={-10} z={-6.9} size={1.2}/>},{x:10.2,z:-6.7,draw:<Plant x={10.2} z={-6.7}/>},{x:-10.35,z:-1.5,draw:<Coffee/>},{x:-10.2,z:3.1,draw:<Water/>},{x:10.2,z:-2,draw:<Bookshelf/>},{x:9.7,z:6.7,draw:<Plant x={9.7} z={6.7} size={1.3}/>},{x:-10,z:6.75,draw:<Plant x={-10} z={6.75} size={.9}/>},{x:3.65,z:7,draw:<Sofa/>},{x:3.25,z:4.55,draw:<g><Box x={3.25} z={4.55} y={.1} w={.22} d={.22} h={.73} top="#956b49" front="#74573a" side="#614932"/><Box x={3.25} z={4.55} y={.83} w={1.67} d={1.35} h={.10} top="#c9a46d" front="#9d7948" side="#85633d"/><Box x={3.1} z={4.40} y={.94} w={.5} d={.37} h={.06} top="#d5a794" front="#ad7b66" side="#946353"/></g>},{x:6.45,z:7.25,draw:<g><Box x={6.45} z={7.25} y={.08} w={.62} d={.62} h={.08} top="#a38c63" front="#7b6845" side="#685639"/><Box x={6.45} z={7.25} y={.16} w={.08} d={.08} h={2.2} top="#a3875d" front="#795d3d" side="#715d42"/><Box x={6.45} z={7.25} y={2.34} w={.84} d={.84} h={.53} top="#f4e0ad" front="#d4bd8b" side="#c3aa79"/></g>}];
  desks.forEach(([x,z],i)=>items.push({x,z,draw:<Desk x={x} z={z} index={i} active={live&&isBusy(roster[i].status)}/>}));
- roster.forEach((a,i)=>{const available=live&&isAvailable(a.status)&&!motion.reduced;if(!available)breaks.current.delete(i);else if(!breaks.current.has(i))breaks.current.set(i,motion.time);const phase=available?breakMotion(motion.time-breaks.current.get(i),i):{progress:0,interacting:false,moving:false};const home=[desks[i][0],desks[i][1]+1.55],spot=activities[i];const x=home[0]+(spot[0]-home[0])*phase.progress,z=home[1]+(spot[1]-home[1])*phase.progress;items.push({id:a.agent_id,x,z:z+.1,draw:<Person agent={a} index={i} live={live} selected={selected} onSelect={onSelect} x={x} z={z} phase={phase}/>})});
+ const availableFlags=roster.map(a=>live&&isAvailable(a.status)&&!motion.reduced);
+ availableFlags.forEach((available,i)=>{if(!available)breaks.current.delete(i);else if(!breaks.current.has(i))breaks.current.set(i,motion.time);});
+ const visits=socialVisit(motion.time,availableFlags,breaks.current,socialState.current);
+ const dt=lastTick.current?Math.min(.35,Math.max(0,motion.time-lastTick.current)):0;lastTick.current=motion.time;
+ roster.forEach((a,i)=>{const available=availableFlags[i];const phase=visits.get(i)||(available?breakMotion(motion.time-breaks.current.get(i),i):{progress:0,interacting:false,moving:false});const home=HOME_SEATS[i],spot=phase.social?MEETING_SPOTS[phase.side]:activities[i];const target=available&&(phase.moving&&!phase.returning||phase.interacting)?spot:home;const nav=navigate(paths.current[i],i,target,dt);const [x,z]=nav.position;const visual={...phase,moving:nav.moving&&!nav.arrived,interacting:available&&phase.interacting&&nav.arrived,seated:nav.seated};items.push({id:a.agent_id,x,z:z+.1,draw:<Person agent={a} index={i} live={live} selected={selected} onSelect={onSelect} x={x} z={z} phase={visual}/>})});
  items.sort((a,b)=>a.x+a.z-b.x-b.z);
  return <div className={`fallback-office ${dark?'dark':''}`} data-renderer="2d"><svg viewBox="-20 -55 1060 755" preserveAspectRatio="xMidYMid meet" aria-label="Interactive isometric office, compatibility renderer" onWheel={e=>setView(v=>({...v,zoom:Math.max(.68,Math.min(2.1,v.zoom*(e.deltaY<0?1.07:1/1.07)))}))} onPointerDown={e=>{if(e.target.closest('[role=button]'))return;dragging.current={x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{if(!dragging.current)return;const matrix=e.currentTarget.getScreenCTM();const scale=matrix?1/matrix.a:1020/e.currentTarget.getBoundingClientRect().width;const dx=(e.clientX-dragging.current.x)*scale,dy=(e.clientY-dragging.current.y)*scale;dragging.current={x:e.clientX,y:e.clientY};setView(v=>({...v,x:v.x+dx,y:v.y+dy}))}} onPointerUp={()=>{dragging.current=null}} onPointerCancel={()=>{dragging.current=null}}>
  <defs><linearGradient id="officeBackdrop" x1="0" y1="0" x2="1" y2="1"><stop stopColor={dark?'#314744':'#e8dfc3'}/><stop offset="1" stopColor={dark?'#697d72':'#b8ad87'}/></linearGradient><filter id="roomShadow" x="-20%" y="-40%" width="150%" height="180%"><feDropShadow dx="5" dy="15" stdDeviation="14" floodColor="#3d453a" floodOpacity=".35"/></filter></defs>

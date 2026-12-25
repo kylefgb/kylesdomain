@@ -2,16 +2,16 @@
 import {useRef,useEffect,useState} from 'react';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {TEAM,STATUS,isBusy,isAvailable,breakMotion} from './team';
+import {TEAM,STATUS,isBusy,isAvailable,breakMotion,socialVisit,MEETING_SPOTS,DESK_STYLES,DESK_POSITIONS,BREAK_SPOTS,HOME_SEATS,navigate} from './team';
 import OfficeFallback from './OfficeFallback';
 
 const C={cream:0xe4d7b6,wall:0xdad3b5,wood:0xa97c4e,darkWood:0x553f31,green:0x355d4d,metal:0x3a4b46,light:0xeae6d5,ink:0x233b33,glass:0xaed4cf};
-const DESKS=[[-6.4,1.4],[-7.2,-5.1],[-2.45,-5.1],[2.3,-5.1],[7.05,-5.1],[5.55,.4]];
+const DESKS=DESK_POSITIONS;
 const ACTIVITIES=[
-  {position:[3.65,6.65],rotation:0,kind:'lounge'},
+  {position:BREAK_SPOTS[0],rotation:0,kind:'lounge'},
   {position:[-8.7,-1.5],rotation:Math.PI/2,kind:'coffee'},
   {position:[-8.8,3.15],rotation:Math.PI/2,kind:'water'},
-  {position:[9.15,-1.75],rotation:-Math.PI/2,kind:'books'},
+  {position:BREAK_SPOTS[3],rotation:-Math.PI/2,kind:'books'},
   {position:[1.55,5.1],rotation:-Math.PI/2,kind:'books'},
   {position:[7.4,5.85],rotation:-Math.PI/2,kind:'plant'}
 ];
@@ -118,10 +118,10 @@ function buildOffice(scene){
   box(room,4.6,.055,4.1,-6.35,.18,2.05,0xbca88b);box(room,4.37,.055,3.88,-6.35,.202,2.05,0xd2bd9a);
   // Furniture including workstations. Each monitor has its own emissive material for real state-driven glow.
   function desk(x,z,i){
-    const d=group(room,x,0,z),w=i===0?3.66:3.52;
-    box(d,w,.17,1.53,0,1.63,0,0xd2a568);
-    box(d,w-.12,.12,1.42,0,1.48,0,0xa47b4e);
-    for(let xx of [-w/2+.20,w/2-.20])for(let zz of [-.60,.60])box(d,.16,1.29,.16,xx,.80,zz,0x705237);
+    const d=group(room,x,0,z),style=DESK_STYLES[i],w=style.width, color=k=>parseInt(k.slice(1),16);
+    box(d,w,.17,1.53,0,1.63,0,color(style.top));
+    box(d,w-.12,.12,1.42,0,1.48,0,color(style.edge));
+    for(let xx of [-w/2+.20,w/2-.20])for(let zz of [-.60,.60])box(d,.16,1.29,.16,xx,.80,zz,color(style.leg));
     const screenMat=new THREE.MeshStandardMaterial({color:0x273e3b,emissive:0x60c89f,emissiveIntensity:0,roughness:.65});
     box(d,.72,.05,.49,-.40,1.75,-.30,C.metal);
     box(d,.11,.42,.11,-.40,1.94,-.48,C.metal);
@@ -129,7 +129,7 @@ function buildOffice(scene){
     box(d,1.24,.75,.045,-.40,2.44,-.34,0x253938,{material:screenMat});
     const screenLines=[];
     for(let k=0;k<5;k++){const ll=box(d,.19+(k%3)*.20,.021,.013,-.85+((k%3)*.08),2.67-k*.11,-.31,0x87b99f,{shadow:false});screenLines.push(ll);}
-    if(i===0||i===5){
+    if(style.monitor.length===2){
       box(d,.15,.29,.15,.85,1.89,-.42,C.metal);
       box(d,.93,.69,.10,.85,2.31,-.43,C.metal);
       box(d,.81,.57,.03,.85,2.31,-.35,0x25403a,{material:screenMat});
@@ -140,9 +140,17 @@ function buildOffice(scene){
     sphere(d,.13,.68,1.80,.37,0x52665d,.75,.32,1.2);
     const notes=box(d,.40,.05,.49,1.23,1.77,.40,0xf3e8cf);notes.rotation.y=.16;
     cylinder(d,.095,.075,.17,-1.27,1.85,.33,0xc8ccab);
+    // Role-specific furniture and small desktop accessories.
+    box(d,1.25,.025,.70,-.12,1.744,.33,color(style.mat),{shadow:false});
+    if(i===0||i===5){const drawerX=i===0?-1.23:1.23;box(d,.64,1.06,1.15,drawerX,.72,0,color(style.edge));for(let j=0;j<3;j++){box(d,.60,.28,.06,drawerX,.40+j*.33,.60,color(style.top));box(d,.22,.04,.05,drawerX,.40+j*.33,.65,0xc9b082);}}
+    if(i===1){for(let j=0;j<4;j++)box(d,.15,.33+(j%2)*.08,.30,1.08+j*.16,1.91,-.33,[0x608b7b,0xd5b67a,0x8c705d,0xc5cbac][j]);}
+    if(i===2){box(d,.66,.046,.50,1.06,1.77,.33,0xcc91aa);const tablet=box(d,.58,.04,.43,1.06,1.80,.33,0x394c50);tablet.rotation.y=.12;cylinder(d,.13,.11,.22,-1.31,1.86,-.34,0xa66d84);for(let j=0;j<3;j++)box(d,.035,.32,.035,-1.37+j*.06,2.04,-.34,[0xa8c19a,0xe3a26e,0xf2dbbf][j]);}
+    if(i===3){box(d,.33,.20,.43,1.37,1.84,.35,0xa5b9b5);for(let j=0;j<3;j++)box(d,.28,.028,.08,1.37,1.952,.22+j*.13,0x637f7a);}
+    if(i===4){box(d,.78,.025,.48,1.05,1.77,.25,0xf3eccf).rotation.y=.10;for(let j=0;j<3;j++)box(d,.48,.012,.025,1.05,1.80,.12+j*.13,0x82a2bf);box(d,.42,.025,.035,1.25,1.81,.51,0x526f94).rotation.y=.3;}
+    if(i===5){cylinder(d,.18,.13,.23,-1.25,1.87,-.38,0xe3d6bd);for(let j=0;j<5;j++)sphere(d,.13,-1.25+Math.sin(j*2.4)*.11,2.10+(j%2)*.07,-.38+Math.cos(j*2.4)*.1,0x6d955b,.8,1.2,.8);}
     // Compact articulated desk lamp.
-    cylinder(d,.23,.23,.054,1.3,1.75,-.54,0x5d7668);box(d,.065,.58,.065,1.3,2.05,-.56,0x647d67).rotation.z=.12;
-    const shade=cylinder(d,.14,.28,.27,1.22,2.39,-.54,0xe2ce9e);shade.rotation.z=.28;
+    cylinder(d,.23,.23,.054,1.53,1.75,-.54,color(style.leg));box(d,.065,.58,.065,1.53,2.05,-.56,color(style.leg)).rotation.z=.12;
+    const shade=cylinder(d,.14,.28,.27,1.45,2.39,-.54,color(style.mat));shade.rotation.z=.28;
     // Chair behind keyboard, tucked in.
     const chair=group(room,x,.13,z+1.55);
     cylinder(chair,.15,.20,.47,0,.36,0,C.metal);
@@ -225,7 +233,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
       renderer.domElement.addEventListener('webglcontextlost',onContextLost);
       renderer.domElement.addEventListener('pointerdown',onDown);renderer.domElement.addEventListener('pointerup',onUp);
       world.current={camera,controls,reset:()=>{camera.position.copy(cameraPosition);camera.zoom=1;controls.target.set(0,1.7,0);camera.updateProjectionMatrix();controls.update();},renderer};
-      const v=new THREE.Vector3(), breaks=new Map(), lastFrame={t:0};
+      const v=new THREE.Vector3(), breaks=new Map(), socialState={}, paths=sceneData.people.map(()=>({})), lastFrame={t:0};
       const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
       function draw(ms){
         if(disposed)return;frame=requestAnimationFrame(draw);const t=ms*.001;const dt=lastFrame.t?Math.min(.06,t-lastFrame.t):.016;lastFrame.t=t;
@@ -239,51 +247,46 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         sceneData.sky.material.color.lerp(new THREE.Color(dark?0x475d65:0xb8d7cf),.075);
         sceneData.sky.material.emissiveIntensity=dark?.10:.30;
         const blend=1-Math.exp(-dt*6);
+        const availableFlags=sceneData.people.map(p=>live&&!reduced.matches&&isAvailable(agents.find(a=>a.agent_id===p.team.agent_id)?.status));
+        availableFlags.forEach((available,i)=>{if(!available)breaks.delete(i);else if(!breaks.has(i))breaks.set(i,t);});
+        const visits=socialVisit(t,availableFlags,breaks,socialState);
         for(let i=0;i<sceneData.people.length;i++){
           const p=sceneData.people[i],a=agents.find(a=>a.agent_id===p.team.agent_id)||p.team;
           const status=live?a.status:'offline',working=isBusy(status),available=isAvailable(status),home=[p.home[0],p.home[1]+1.55];
-          if(!available||reduced.matches)breaks.delete(i);else if(!breaks.has(i))breaks.set(i,t);
-          const phase=available&&!reduced.matches?breakMotion(t-breaks.get(i),i):{progress:0,interacting:false,moving:false};
-          const location=phase.progress>0&&!phase.returning?p.activity.position:home;
-          if(!available||reduced.matches)p.g.position.set(home[0],.16,home[1]);
-          const targetRotation=location===p.activity.position?p.activity.rotation:0;
-          const distance=Math.hypot(location[0]-p.g.position.x,location[1]-p.g.position.z);
-          const speed=Math.min(1,dt*3.6/Math.max(.001,distance));
-          if(distance>.08){
-            p.g.position.x+=(location[0]-p.g.position.x)*speed;
-            p.g.position.z+=(location[1]-p.g.position.z)*speed;
-            const dir=Math.atan2(-(location[0]-p.g.position.x),-(location[1]-p.g.position.z));
-            let rotDelta=((dir-p.g.rotation.y+Math.PI*3)%(2*Math.PI))-Math.PI;
-            p.g.rotation.y+=rotDelta*blend;
-          }else{
-            p.g.position.x=location[0];p.g.position.z=location[1];
-            let rotDelta=((targetRotation-p.g.rotation.y+Math.PI*3)%(2*Math.PI))-Math.PI;
-            p.g.rotation.y+=rotDelta*blend;
-          }
-          const walking=distance>.1;
-          const interacting=available&&phase.interacting&&!walking;
-          let sitting=!walking&&(!interacting||p.activity.kind==='lounge');
+          const phase=visits.get(i)||(available&&!reduced.matches?breakMotion(t-breaks.get(i),i):{progress:0,interacting:false,moving:false});
+          const spot=phase.social?MEETING_SPOTS[phase.side]:p.activity.position;
+          const activity=phase.social?'talk':p.activity.kind;
+          const location=available&&!reduced.matches&&(phase.moving&&!phase.returning||phase.interacting)?spot:home;
+          const oldX=p.g.position.x,oldZ=p.g.position.z;
+          const nav=navigate(paths[i],i,location,dt);
+          p.g.position.set(nav.position[0],.16,nav.position[1]);
+          const targetRotation=nav.moving?Math.atan2(-(nav.position[0]-oldX),-(nav.position[1]-oldZ)):nav.arrived&&location===spot?(phase.social?(phase.side===0?-Math.PI/2:Math.PI/2):p.activity.rotation):0;
+          const rotDelta=((targetRotation-p.g.rotation.y+Math.PI*3)%(2*Math.PI))-Math.PI;
+          p.g.rotation.y+=rotDelta*blend;
+          const walking=nav.moving&&!nav.arrived;
+          const interacting=available&&phase.interacting&&nav.arrived;
+          const sitting=nav.seated&&!walking;
           p.body.position.y=THREE.MathUtils.lerp(p.body.position.y,sitting?-.26:walking?Math.sin(t*10)*.025:0,blend);
           p.body.rotation.z=walking?Math.sin(t*9+i)*.035:interacting&&!reduced.matches?Math.sin(t+i)*.018:0;
-          p.head.rotation.y=THREE.MathUtils.lerp(p.head.rotation.y,interacting&&p.activity.kind==='talk'?Math.sin(t*1.5)*.2:working?Math.sin(t*.9+i)*.045:0,blend);
-          p.head.rotation.x=THREE.MathUtils.lerp(p.head.rotation.x,working?.065:interacting&&p.activity.kind==='books'?.24:0,blend);
+          p.head.rotation.y=THREE.MathUtils.lerp(p.head.rotation.y,interacting&&activity==='talk'?Math.sin(t*1.5)*.2:working?Math.sin(t*.9+i)*.045:0,blend);
+          p.head.rotation.x=THREE.MathUtils.lerp(p.head.rotation.x,working?.065:interacting&&activity==='books'?.24:interacting&&activity==='talk'?Math.sin(t*3+i)*.15:0,blend);
           p.arms.forEach(({arm,fore},j)=>{
             let swing=walking?Math.sin(t*10+j*Math.PI)*.52:0;
             let targetX=sitting?.80:swing,targetFore=sitting?.60:0;
             if(working&&!walking&&!reduced.matches){targetX=1.02+Math.sin(t*12+j*1.5)*.093;targetFore=.55+Math.sin(t*15+j*2)*.115;}
             else if(interacting){
               targetX=.12;targetFore=.20;
-              if(p.activity.kind==='coffee'||p.activity.kind==='water'){targetX=j===1?1.03:.25;targetFore=j===1?.86+Math.sin(t*.7)*.28:.25;}
-              if(p.activity.kind==='books'){targetX=.85;targetFore=.65;}
-              if(p.activity.kind==='talk'){targetX=j===1?.75+Math.sin(t*3)*.34:.18;targetFore=.50;}
-              if(p.activity.kind==='plant'){targetX=.68+Math.sin(t*1.6)*.17;targetFore=.6;}
-              if(p.activity.kind==='lounge'){targetX=.65;targetFore=.50;}
+              if(activity==='coffee'||activity==='water'){targetX=j===1?1.03:.25;targetFore=j===1?.86+Math.sin(t*.7)*.28:.25;}
+              if(activity==='books'){targetX=.85;targetFore=.65;}
+              if(activity==='talk'){targetX=j===1?.75+Math.sin(t*3)*.34:.18;targetFore=.50;}
+              if(activity==='plant'){targetX=.68+Math.sin(t*1.6)*.17;targetFore=.6;}
+              if(activity==='lounge'){targetX=.65;targetFore=.50;}
             }
             arm.rotation.x=THREE.MathUtils.lerp(arm.rotation.x,targetX,blend);fore.rotation.x=THREE.MathUtils.lerp(fore.rotation.x,targetFore,blend);
           });
           p.legs.forEach(({leg,shin},j)=>{leg.rotation.x=THREE.MathUtils.lerp(leg.rotation.x,sitting?1.44:walking?Math.sin(t*10+j*Math.PI)*.46:0,blend);shin.rotation.x=THREE.MathUtils.lerp(shin.rotation.x,sitting?-1.44:0,blend);});
-          p.mug.visible=interacting&&['coffee','water'].includes(p.activity.kind);
-          p.book.visible=interacting&&p.activity.kind==='books';
+          p.mug.visible=interacting&&['coffee','water'].includes(activity);
+          p.book.visible=interacting&&activity==='books';
           p.ring.material.opacity=selected===p.team.agent_id ? .90 : working ? .45 : 0;
           p.desk.screenMat.emissiveIntensity=THREE.MathUtils.lerp(p.desk.screenMat.emissiveIntensity,working?1.1+.17*Math.sin(t*4+i):.05,.10);
           p.desk.screenLines.forEach((m,j)=>{m.visible=working||j===0});
