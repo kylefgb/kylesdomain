@@ -44,7 +44,7 @@ function buildOffice(scene){
     const housing=box(parent,w,.12,.22,x,y,z,0x536461,{shadow:false});
     const bulb=box(parent,w*.82,.045,.10,x,y-.075,z+.025,0xffe1b0,{shadow:false});
     bulb.material=lampShade(0xf1d4a5,0xffca82);shades.push(bulb.material);
-    softLight(parent,0xffd9a5,x,y-.18,z+.12,power,range);return housing;
+    if(power>0)softLight(parent,0xffd9a5,x,y-.18,z+.12,power,range);return housing;
   }
   box(room,22.8,.65,16.7,0,-.35,0,0x455d61);
   box(room,22.6,.12,16.5,0,.04,0,0x9eaea7);
@@ -74,7 +74,7 @@ function buildOffice(scene){
   // Tall, luminous windows across the back, timber mullions and outdoor scene.
   box(room,14.7,3.25,.19,1.6,3.85,-7.93,C.darkWood);
   const cityPortal=createCityPortal();
-  const sky=box(room,14.3,2.9,.13,1.6,3.85,-7.80,0xffffff,{round:false,shadow:false,material:new THREE.MeshBasicMaterial({map:cityPortal.texture,toneMapped:false})});
+  const sky=new THREE.Mesh(new THREE.PlaneGeometry(14.3,2.9),new THREE.MeshBasicMaterial({map:cityPortal.texture,toneMapped:false}));sky.position.set(1.6,3.85,-7.735);sky.name='Live city window aperture';room.add(sky);
   for(let j=0;j<6;j++)box(room,.17,3.1,.30,-5.55+j*2.87,3.85,-7.68,C.darkWood);
   box(room,14.65,.16,.36,1.6,4.06,-7.6,C.darkWood);
   box(room,14.65,.22,.53,1.6,2.19,-7.63,C.darkWood);
@@ -111,6 +111,7 @@ function buildOffice(scene){
   box(eastWall,.43,.15,16.5,11.2,6.04,0,0xf7f8f5,{shadow:false});
   box(eastWall,.18,.28,16.3,10.99,.29,0,C.darkWood,{shadow:false});
   // Six original character portraits, individually framed rather than a backlit display.
+  const portraitMaterials=[],portraitLights=[];
   const gallery=group(eastWall,10.96,3.85,-.2);gallery.rotation.y=-Math.PI/2;
   TEAM.forEach((person,i)=>{
     const frame=group(gallery,(i-2.5)*1.86,0,0);
@@ -120,8 +121,11 @@ function buildOffice(scene){
     const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
     const picture=new THREE.Mesh(new THREE.PlaneGeometry(1.38,2.21),new THREE.MeshStandardMaterial({map:texture,roughness:.88,metalness:0}));
     picture.position.z=.124;frame.add(picture);
+    accent(frame,0,1.46,.30,1.07,0,0);
+    // Broad warm gallery wash, with soft bounced fill across the whole portrait.
+    portraitLights.push(softLight(frame,0xffe1c2,0,.15,1.65,7.5,3.15));
+    picture.material.emissiveMap=texture;picture.material.emissive.setHex(0xffffff);picture.material.emissiveIntensity=0;portraitMaterials.push(picture.material);
   });
-  for(const x of [-3.72,0,3.72])accent(gallery,x,1.46,.30,.85,1.8,3.0);
   southWall.visible=false;eastWall.visible=false;
   // White-framed glass divider with an unobstructed doorway.
   const glassMat=new THREE.MeshPhysicalMaterial({color:0x9acbd1,transparent:true,opacity:.22,roughness:.22,metalness:0,depthWrite:false,side:THREE.DoubleSide});
@@ -477,7 +481,7 @@ function buildOffice(scene){
   const visitorFixtures={fridge,trash,coffee,water,books:shelf,tv,sofa,...Object.fromEntries(visitorMeetingChairs.map((chair,i)=>["chair"+i,chair])),...Object.fromEntries(plants.flatMap((plant,i)=>plant?[['plant'+i,plant]]:[]))};Object.entries(visitorFixtures).forEach(([id,g])=>g.traverse(o=>{if(o.isMesh)o.userData.visitorFixture=id;}));
   const wallBack=room.children.filter(o=>o.position.z < -7.30&&o.position.y>=.18);
   const wallLeft=room.children.filter(o=>o.position.x < -10.60&&o.position.y>=.18);
-  return {people,visitor,visitorFixtures,sky,cityPortal,room,loungeShade,lights,shades,hourHand,minuteHand,secondHand,wallBack,wallLeft,southWall,eastWall,wallDisplays,morningPatches,fridge,fridgeDoor,steam,waterFlow,trash,trashLid,tvCanvas,tvTex,tvLight};
+  return {people,visitor,visitorFixtures,sky,cityPortal,room,loungeShade,lights,shades,hourHand,minuteHand,secondHand,wallBack,wallLeft,southWall,eastWall,wallDisplays,morningPatches,portraitMaterials,portraitLights,fridge,fridgeDoor,steam,waterFlow,trash,trashLid,tvCanvas,tvTex,tvLight};
 }
 
 export default function OfficeScene({agents,connection,selected,onSelect,dark,command,meeting,visitorMode,visitorCommand,visitorHeld}){
@@ -533,6 +537,8 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         for(const o of sceneData.wallBack)o.visible=camera.position.z>=-1;
         for(const o of sceneData.wallLeft)o.visible=camera.position.x>=-1;
         sceneData.southWall.visible=camera.position.z<-1;sceneData.eastWall.visible=camera.position.x<-1;
+        for(const mat of sceneData.portraitMaterials)mat.emissiveIntensity=dark && sceneData.eastWall.visible ? .12 : 0;
+        for(const lamp of sceneData.portraitLights)lamp.intensity=dark && sceneData.eastWall.visible ? 7.5 : 0;
         const boardStamp=connection+'|'+Math.floor(Date.now()/60000)+'|'+agents.map(a=>[a.agent_id,a.status,a.stage,a.task_label,a.updated_at].join(':')).join('|');
         for(const board of sceneData.wallDisplays)if(board.parent.visible&&board.last!==boardStamp){drawWallDashboard(board.canvas,board.kind,agents,connection);board.texture.needsUpdate=true;board.last=boardStamp;}
         const blend=1-Math.exp(-dt*6);
@@ -648,7 +654,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         renderer.render(scene,camera);
       }
       frame=requestAnimationFrame(draw);
-      return ()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();renderer.domElement.removeEventListener('webglcontextlost',onContextLost);renderer.domElement.removeEventListener('pointerdown',onDown);renderer.domElement.removeEventListener('pointerup',onUp);controls.dispose();scene.traverse(o=>{if(o.isMesh){o.geometry?.dispose();if(o.material?.map)o.material.map.dispose();o.material?.dispose();}});sceneData?.cityPortal?.dispose();renderer.dispose();renderer.domElement.remove();world.current=null;};
+      return ()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();renderer.domElement.removeEventListener('webglcontextlost',onContextLost);renderer.domElement.removeEventListener('pointerdown',onDown);renderer.domElement.removeEventListener('pointerup',onUp);controls.dispose();scene.traverse(o=>{if(o.isMesh){o.geometry?.dispose();if(o.material?.map&&o.material.map!==sceneData?.cityPortal?.texture)o.material.map.dispose();o.material?.dispose();}});sceneData?.cityPortal?.dispose();renderer.dispose();renderer.domElement.remove();world.current=null;};
     }catch(e){console.error('Office renderer:',e);setFailed(true);renderer?.dispose();renderer?.domElement.remove();return ()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();controls?.dispose();};}
   },[]);
   useEffect(()=>{
