@@ -42,56 +42,28 @@ export function deskVisitSpot(visitor,host){
   const candidates=[[x-1.48,z+.12],[x+1.48,z+.12],[x-1.28,z+.72],[x+1.28,z+.72],[x,z+1.55]];
   return candidates.find(q=>clearFloor(...q,visitor)&&walkPath(HOME_SEATS[visitor],q,visitor).length>0)||null;
 }
-export const SPAR_PAIR=[2,3];
-export const SPAR_SPOTS=[[5.80,-2.04],[6.92,-2.04]];
 export function manilaClock(timestamp=Date.now()){
   const d=new Date(timestamp+8*3600000),h=d.getUTCHours(),m=d.getUTCMinutes(),sec=d.getUTCSeconds();
   return {hour:(h%12+m/60+sec/3600)*30,minute:(m+sec/60)*6,second:sec*6,h,m};
 }
-export function socialVisit(t,available,breaks,state,idle=available){
-  if(!state.initialized){state.initialized=true;state.next=t+16;state.visit=null;state.round=0;state.sparNext=t+6;state.spar=null;}
-  const bothIdle=SPAR_PAIR.every(i=>!!idle[i]&&!!available[i]);
-  const sparMap=new Map();
-  if(state.spar&&(!bothIdle||t-state.spar.start>=13)){
-    for(const i of SPAR_PAIR)if(available[i])breaks.set(i,t);
-    if(!bothIdle)state.sparNext=t+20;
-    state.spar=null;
-  }
-  if(bothIdle){
-    // Reserve the pair for brief scripted matches; desk visits for other coworkers continue.
-    if(state.visit?.pair.some(i=>SPAR_PAIR.includes(i))){
-      for(const i of state.visit.pair)if(available[i])breaks.set(i,t);
-      state.visit=null;
-    }
-    if(!state.spar&&t>=state.sparNext){state.spar={start:t};state.sparNext=t+20;}
-    if(state.spar){
-      const elapsed=t-state.spar.start,chatting=elapsed>=3&&elapsed<8;
-      const beat=Math.floor((elapsed-3)/.83),f=((elapsed-3)/.83)%1;
-      const punch=chatting?Math.max(0,Math.sin(Math.PI*Math.min(1,Math.max(0,(f-.16)/.52)))):0;
-      for(let side=0;side<2;side++){
-        const i=SPAR_PAIR[side],leave=side===0?0:.7,ret=side===0?8.7:8,started=elapsed>=leave,returning=elapsed>=ret,attack=chatting&&beat%2===side;
-        sparMap.set(i,{social:true,spar:true,side,spot:SPAR_SPOTS[side],face:side===0?-Math.PI/2:Math.PI/2,faceLeft:side===1,interacting:chatting,moving:started&&!chatting&&(elapsed<3||returning),returning,hold:started&&!returning,progress:started&&!returning?1:0,elapsed,punch:attack?punch:0,recoil:chatting&&!attack?punch:0,speaking:attack&&punch>.6,line:attack&&punch>.6?(side===0?'POW!':'BOP!'):''});
-      }
-    }else{
-      for(const i of SPAR_PAIR)sparMap.set(i,{progress:0,interacting:false,moving:false,returning:false});
-    }
-  }
+export function socialVisit(t,available,breaks,state){
+  if(!state.initialized){state.initialized=true;state.next=t+13;state.visit=null;state.round=0;}
   if(state.visit){
     const v=state.visit,elapsed=t-v.start;
     if(v.pair.some(i=>!available[i])||elapsed>=32){
       for(const i of v.pair)if(available[i])breaks.set(i,t);state.visit=null;state.next=t+18;
     }else{
       const interacting=elapsed>=10&&elapsed<22,returning=elapsed>=22,turn=Math.floor((elapsed-10)/4);
-      return new Map([...sparMap,...v.pair.map((i,side)=>{
+      return new Map(v.pair.map((i,side)=>{
         const guest=side===0,host=v.desk&&side===1,spot=v.spots[side],other=v.spots[1-side];
         const face=Math.atan2(-(other[0]-spot[0]),-(other[1]-spot[1]));
         const speaking=interacting&&(turn%2===side);
         return [i,{progress:elapsed<10?elapsed/10:elapsed<22?1:1-(elapsed-22)/10,interacting,moving:!host&&(elapsed<10||returning),returning:!host&&returning,social:true,desk:v.desk,host,side,spot,face,faceLeft:(other[0]-spot[0])*27-(other[1]-spot[1])*25<0,line:speaking?LINES[v.round%LINES.length][Math.min(turn,2)]:"",speaking,elapsed}];
-      })]);
+      }));
     }
   }
   if(t>=state.next){
-    const ready=available.flatMap((a,i)=>a&&!sparMap.has(i)&&breaks.has(i)&&!breakMotion(t-breaks.get(i),i).moving&&breakMotion(t-breaks.get(i),i).progress===0?[i]:[]);
+    const ready=available.flatMap((a,i)=>a&&breaks.has(i)&&!breakMotion(t-breaks.get(i),i).moving&&breakMotion(t-breaks.get(i),i).progress===0?[i]:[]);
     if(ready.length>=2){
       const a=state.round%ready.length,b=(a+1+(state.round%Math.max(1,ready.length-1)))%ready.length;
       const pair=[ready[a],ready[b]],q=state.round%2===1?deskVisitSpot(pair[0],pair[1]):null;
@@ -100,7 +72,14 @@ export function socialVisit(t,available,breaks,state,idle=available){
     }
     state.next=t+2;
   }
-  return sparMap;
+  return new Map();
+}
+export function idleDeskMotion(t,i){
+  const cycle=(Math.max(0,t)+i*3.3)%32;
+  if(cycle>=6&&cycle<12)return {kind:'phone',amount:Math.sin(Math.PI*(cycle-6)/6)};
+  if(cycle>=17&&cycle<21)return {kind:'stretch',amount:Math.sin(Math.PI*(cycle-17)/4)};
+  if(cycle>=25&&cycle<29)return {kind:'look',amount:Math.sin(Math.PI*(cycle-25)/4)};
+  return {kind:'rest',amount:0};
 }
 // Glass meeting room on the left, employee workstation floor on the right.
 export const PARTITION_X=-3.05;
@@ -184,12 +163,26 @@ export function walkPath(start,end,i){
   }
   return [...(from?[from.entry]:[]),...path,...(to?[to.seat]:[])];
 }
-export function navigate(state,i,target,dt){
+export function navigate(state,i,target,dt,peers=[]){
   if(!state.position)state.position=[...HOME_SEATS[i]];
-  if(!state.target||!at(state.target,target)){state.target=[...target];state.path=walkPath(state.position,target,i);}
-  let remaining=dt*2.65;
-  const prev=[...state.position];
-  while(state.path?.length&&remaining>0){const q=state.path[0],d=Math.hypot(q[0]-state.position[0],q[1]-state.position[1]);if(d<=remaining){state.position=[...q];state.path.shift();remaining-=d;}else{state.position=state.position.map((v,j)=>v+(q[j]-v)*remaining/d);remaining=0;}}
+  if(!state.target||!at(state.target,target)){state.target=[...target];state.path=walkPath(state.position,target,i);state.blocked=0;}
+  let remaining=dt*2.65,prev=[...state.position];
+  const neighborClear=(candidate,origin)=>peers.every(q=>!q||Math.hypot(candidate[0]-q[0],candidate[1]-q[1])>=.76-1e-6||Math.hypot(candidate[0]-q[0],candidate[1]-q[1])>=Math.hypot(origin[0]-q[0],origin[1]-q[1])-.000001);
+  while(state.path?.length&&remaining>0){
+    const q=state.path[0],d=Math.hypot(q[0]-state.position[0],q[1]-state.position[1]),step=Math.min(d,remaining);
+    if(d<.001){state.path.shift();continue;}
+    const origin=[...state.position],dx=(q[0]-origin[0])/d,dz=(q[1]-origin[1])/d,candidate=[origin[0]+dx*step,origin[1]+dz*step];
+    if(!neighborClear(candidate,origin)){
+      state.blocked=(state.blocked||0)+dt;
+      // Pause or take a modest sidestep when another teammate crosses the aisle.
+      const vectors=i%2?[[dz,-dx],[-dz,dx],[-dx,-dz]]:[[-dz,dx],[dz,-dx],[-dx,-dz]];
+      const options=vectors.slice(0,state.blocked>.65?3:2).map(([vx,vz])=>[origin[0]+vx*step*.66,origin[1]+vz*step*.66]);
+      const alt=options.find(p=>neighborClear(p,origin)&&lineClear(origin,p,i));
+      if(alt){state.position=alt;state.path=walkPath(state.position,target,i);state.blocked=0;}
+      break;
+    }
+    state.blocked=0;state.position=candidate;remaining-=step;if(step>=d-.000001)state.path.shift();
+  }
   const advance=Math.hypot(state.position[0]-prev[0],state.position[1]-prev[1]);state.distance=(state.distance||0)+advance;
   if(advance>.001)state.heading=Math.atan2(-(state.position[0]-prev[0]),-(state.position[1]-prev[1]));
   return {position:state.position,moving:advance>.001,arrived:at(state.position,target),seated:at(state.position,HOME_SEATS[i])||seatAccess.some(({seat})=>at(state.position,seat)),gait:state.distance/1.18*2*Math.PI,heading:state.heading||0};
