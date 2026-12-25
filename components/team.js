@@ -386,7 +386,7 @@ const seatIsFree=(seat,peers,reserved=[])=>peers.every(q=>!q||Math.hypot(q[0]-se
 // Consume input only on a real movement tick. The release handler can offer a
 // single step for taps that fell entirely between slow mobile render frames.
 export function consumeVisitorHeld(entries,dt){
-  const dirs=[];for(const value of entries?.values()||[]){if(typeof value==='string'){dirs.push(value);continue;}if(value?.direction){dirs.push(value.direction);if(dt>0)value.consumed=true;}}return dirs;
+  const dirs=[],now=typeof performance!=='undefined'?performance.now():Date.now();for(const [id,value] of entries||[]){if(typeof value==='string'){dirs.push(value);continue;}if(value?.expiresAt!=null&&now>=value.expiresAt){entries.delete(id);continue;}if(value?.direction){dirs.push(value.direction);if(dt>0)value.consumed=true;}}return dirs;
 }
 function officeVisitorTick(state,enabled,command,t,dt,positions,sleeping,delta,held=[],options={}){
  if(!enabled){state.active=false;state.request=null;state.pending=null;state.fixture=null;state.action=null;state.seat=null;state.exitSeat=null;state.queued=null;return null;}

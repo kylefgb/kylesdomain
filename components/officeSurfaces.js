@@ -1,7 +1,7 @@
 // A tiny deterministic material atlas. Four monochrome signals share one texture
 // and one sampling operation, so material variety does not break scene batching.
 import * as THREE from 'three';
-export const SURFACE={smooth:0,wood:1,fabric:2,stone:3,metal:4};
+export const SURFACE={smooth:0,wood:1,fabric:2,stone:3,metal:4,floor:5};
 const TAU=Math.PI*2;
 export function makeOfficeSurfaceAtlas(){
   const size=128,data=new Uint8Array(size*size*4);
@@ -43,5 +43,5 @@ export function addSurfaceShader(shader,texture){
   shader.uniforms.officeSurfaceAtlas={value:texture};
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 officeSurface; varying vec4 vSurface;').replace('#include <begin_vertex>','#include <begin_vertex>\nvSurface = officeSurface;');
   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vSurface; uniform sampler2D officeSurfaceAtlas;')
-    .replace('#include <color_fragment>','#include <color_fragment>\nif(vSurface.w > 0.005){vec4 texel=texture2D(officeSurfaceAtlas,vSurface.xy);float signal=vSurface.z<1.5?texel.r:vSurface.z<2.5?texel.g:vSurface.z<3.5?texel.b:texel.a;float shade=1.0+(signal-.60)*vSurface.w;diffuseColor.rgb *= shade;}');
+    .replace('#include <color_fragment>','#include <color_fragment>\nif(vSurface.w > 0.005){vec4 texel=texture2D(officeSurfaceAtlas,vSurface.xy);float signal=vSurface.z<1.5?texel.r:vSurface.z<2.5?texel.g:vSurface.z<3.5||vSurface.z>4.5?texel.b:texel.a;float shade=1.0+(signal-.60)*vSurface.w;diffuseColor.rgb *= shade;}');
 }

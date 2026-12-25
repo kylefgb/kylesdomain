@@ -42,9 +42,9 @@ function createOfficeLightField(sceneData){
       Object.assign(shader.uniforms,{officeNight:enabled,officeLightField:lightMap,officeLightMin:min,officeLightInv:inv});
       shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vOfficePosition;').replace('#include <project_vertex>','#include <project_vertex>\nvOfficePosition = (modelMatrix * vec4(transformed,1.0)).xyz;');
       shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vOfficePosition;\nuniform float officeNight;\nuniform highp sampler3D officeLightField;\nuniform vec3 officeLightMin;\nuniform vec3 officeLightInv;')
-      .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nif(officeNight > 0.5){vec3 uvw=clamp((vOfficePosition-officeLightMin)*officeLightInv,0.0,1.0);vec3 field=texture(officeLightField,uvw).rgb*3.0;reflectedLight.indirectDiffuse += diffuseColor.rgb * field;}');
+      .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nif(officeNight > 0.5){vec3 uvw=clamp((vOfficePosition-officeLightMin)*officeLightInv,0.0,1.0);vec3 field=texture(officeLightField,uvw).rgb*3.0;reflectedLight.indirectDiffuse += diffuseColor.rgb * field'+(mat.userData.officeAtlas?' * (vSurface.z > 4.5 ? 0.28 : 1.0)':'')+';}');
     };
-    mat.customProgramCacheKey=()=>mat.userData.officeAtlas?'office-baked-lightmap-textured-v3':'office-baked-lightmap-v3';mat.needsUpdate=true;
+    mat.customProgramCacheKey=()=>mat.userData.officeAtlas?'office-baked-lightmap-textured-v4':'office-baked-lightmap-v3';mat.needsUpdate=true;
   }
   const started=performance.now(),p=new THREE.Vector3(),dx=(hi.x-lo.x)/nx,dy=(hi.y-lo.y)/ny,dz=(hi.z-lo.z)/nz;
   const range=(v,r,l,d,n)=>[Math.max(0,Math.ceil((v-r-l)/d-.5)),Math.min(n-1,Math.floor((v+r-l)/d-.5))];
@@ -140,23 +140,13 @@ function buildOffice(scene){
     if(power>0)softLight(parent,0xffd9a5,x,y-.18,z+.12,power,range);return housing;
   }
   box(room,22.8,.65,16.7,0,-.35,0,0x455d61);
-  box(room,22.6,.12,16.5,0,.04,0,0x9eaea7);
+  box(room,22.6,.12,16.5,0,.04,0,0x9eaea7,{surface:SURFACE.floor,strength:.07});
   // Modern floor tiles in two coordinated shades, separated by the glass partition.
   for(let row=0;row<11;row++)for(let col=0;col<15;col++){
     const x=-10.58+col*1.5,z=-7.5+row*1.5,west=x<PARTITION_X;
-    box(room,1.48,.055,1.48,x,.135,z,west?[0x94a9a2,0x9eb1a9,0x9baeaa][(row+col)%3]:[0xbac9c3,0xb2c2bc,0xc0ccc6][(row+col)%3],{shadow:false,surface:SURFACE.stone,strength:.38});
+    box(room,1.48,.055,1.48,x,.135,z,west?[0x94a9a2,0x9eb1a9,0x9baeaa][(row+col)%3]:[0xbac9c3,0xb2c2bc,0xc0ccc6][(row+col)%3],{shadow:false,surface:SURFACE.floor,strength:.07});
   }
-  // Window-shaped morning sunbeams across the employee floor.
-  const morningPatches=group(room);morningPatches.name='Golden morning floor light';
-  for(let j=0;j<5;j++){
-    const x=-1.65+j*2.45,z0=-7.46,z1=-2.55,shift=-1.05,width=1.88;
-    const pts=[x,z0,x+width,z0,x+width+shift,z1,x+shift,z1];
-    const geo=new THREE.BufferGeometry();
-    geo.setAttribute('position',new THREE.Float32BufferAttribute([pts[0],.169,pts[1],pts[2],.169,pts[3],pts[4],.169,pts[5],pts[6],.169,pts[7]],3));
-    geo.setIndex([0,2,1,0,3,2]);geo.computeVertexNormals();
-    const mat=new THREE.MeshBasicMaterial({color:0xffc77e,transparent:true,opacity:.27,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2});
-    morningPatches.add(new THREE.Mesh(geo,mat));
-  }
+  // Matte floor: no fake window reflections or glossy floor overlays.
   // Architectural envelope, baseboards and caps.
   box(room,22.7,5.9,.28,0,3.02,-8.15,C.wall,{shadow:false,surface:SURFACE.stone,strength:.12});
   box(room,.28,5.9,16.35,-11.2,3.02,0,C.wall,{shadow:false,surface:SURFACE.stone,strength:.12});
@@ -829,7 +819,7 @@ function buildOffice(scene){
     if(!movable&&!o.material.transparent&&!dynamicMaps.has(o.material.map))o.layers.set(1);
   });
 
-  return {horse,horseHead,horseLegs,treeGlow,wallStrings,surfaceAtlas,staticSaved,dividerGlass,glassPanes:panes.length,people,visitor,visitorFixtures,sky,cityPortal,room,loungeShade,lights,shades,hourHand,minuteHand,secondHand,wallBack,wallLeft,southWall,eastWall,wallDisplays,morningPatches,portraitMaterials,portraitLights,fridge,fridgeDoor,steam,waterFlow,trash,trashLid,tvCanvas,tvTex,tvLight};
+  return {horse,horseHead,horseLegs,treeGlow,wallStrings,surfaceAtlas,staticSaved,dividerGlass,glassPanes:panes.length,people,visitor,visitorFixtures,sky,cityPortal,room,loungeShade,lights,shades,hourHand,minuteHand,secondHand,wallBack,wallLeft,southWall,eastWall,wallDisplays,portraitMaterials,portraitLights,fridge,fridgeDoor,steam,waterFlow,trash,trashLid,tvCanvas,tvTex,tvLight};
 }
 
 export default function OfficeScene({agents,connection,selected,onSelect,dark,command,meeting,visitorMode,visitorCommand,visitorHeld}){
@@ -931,7 +921,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
       // Expose only non-sensitive diagnostic metrics for deterministic browser QA.
       renderer.domElement.dataset.actorShadows='continuous';
       function setPerformanceMode(value){if(performanceMode===value)return;performanceMode=value;lastPerformanceSwitch=performance.now()/1000;renderer.domElement.dataset.quality=value?'performance':'quality';}
-      renderer.domElement.dataset.quality='quality';renderer.domElement.dataset.staticDrawsSaved=String(sceneData.staticSaved||0);renderer.domElement.dataset.glassPanes=String(sceneData.glassPanes);renderer.domElement.dataset.glassDrawCalls='1';renderer.domElement.dataset.reflectionMode='matte';renderer.domElement.dataset.visitorLocation='office';renderer.domElement.dataset.minDpr=minDpr.toFixed(2);
+      renderer.domElement.dataset.quality='quality';renderer.domElement.dataset.staticDrawsSaved=String(sceneData.staticSaved||0);renderer.domElement.dataset.glassPanes=String(sceneData.glassPanes);renderer.domElement.dataset.glassDrawCalls='1';renderer.domElement.dataset.reflectionMode='matte';renderer.domElement.dataset.floorMode='matte-no-reflections';renderer.domElement.dataset.visitorLocation='office';renderer.domElement.dataset.minDpr=minDpr.toFixed(2);
       const colorDay=new THREE.Color(0xe2c8a6),colorNight=new THREE.Color(0x162831),sunDay=new THREE.Color(0xffc783),sunNight=new THREE.Color(0x8aa8cc),ambDay=new THREE.Color(0xffd6a1),ambNight=new THREE.Color(0x7595b4);
       const footScratch=new THREE.Vector3(),destination=new THREE.Vector3(),elbowScratch=new THREE.Vector3(),segmentScratch=new THREE.Vector3(),axisY=new THREE.Vector3(0,1,0),inverseBody=new THREE.Matrix4();let clockSecond=-1,boardMinute=-1,boardAgents=null,boardConnection='',boardStamp='';
       const putLabel=(label,point)=>{const transform=`translate3d(${((point.x*.5+.5)*hostW).toFixed(1)}px,${((-point.y*.5+.5)*hostH).toFixed(1)}px,0) translate(-50%,-50%)`;if(label.style.transform!==transform)label.style.transform=transform;const visible=point.z<1&&Math.abs(point.x)<1.1&&Math.abs(point.y)<1.1?'visible':'hidden';if(label.style.visibility!==visible)label.style.visibility=visible;};
@@ -982,7 +972,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         ambient.intensity=dark?.43:1.35;
         sun.intensity=dark?.17:2.55;
         sun.color.copy(dark?sunNight:sunDay);
-        sceneData.morningPatches.visible=!dark;sceneData.dividerGlass.material.color.setHex(dark?0x3a565e:0xa6c6ca);sceneData.dividerGlass.material.opacity=dark?.18:.21;
+        sceneData.dividerGlass.material.color.setHex(dark?0x3a565e:0xa6c6ca);sceneData.dividerGlass.material.opacity=dark?.18:.21;
 
         fill.intensity=dark?.20:.38;
         ambient.color.copy(dark?ambNight:ambDay);
