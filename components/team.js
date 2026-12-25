@@ -434,7 +434,7 @@ function officeVisitorTick(state,enabled,command,t,dt,positions,sleeping,delta,h
 
 // The entrance portal is local to the visitor. No employee path or database
 // state can enter this separate coordinate space.
-export const OFFICE_PORTAL={x:-10.30,z:-5.55,halfWidth:.88};
+export const OFFICE_PORTAL={x:-10.23,z:-5.55,halfWidth:1.0};
 export const WHITE_ROOM={halfX:6.2,halfZ:5.25,doorX:-5.84,doorZ:-2.75,doorHalfWidth:.89,spawn:[-5.00,-2.75],treeRadius:1.05};
 const PORTAL_DIRECTIONS=new Set(['up','down','left','right']);
 function inputVector(held,delta){const v=[0,0];for(const k of new Set(held)){const d=delta(k);if(d){v[0]+=d[0];v[1]+=d[1];}}return v;}
@@ -444,6 +444,9 @@ function resetAcrossPortal(state,location,command){
  return {position:pos,location,moving:false,arrived:true,seated:false,gait:0,heading:-Math.PI/2,face:-Math.PI/2,wave:false,action:null};
 }
 const insideDoor=(q,x,z,w)=>q[0]<=x&&Math.abs(q[1]-z)<=w;
+// Test the swept movement segment, not only a frame's final coordinates. A
+// low-FPS phone can otherwise step past the doorway opening in one frame.
+function crossedDoor(from,to,x,z,w){if(insideDoor(to,x,z,w))return true;if(!from||from[0]<=x||to[0]>x||from[0]===to[0])return false;const t=(x-from[0])/(to[0]-from[0]),atZ=from[1]+(to[1]-from[1])*t;return Math.abs(atZ-z)<=w;}
 const whiteClear=q=>Math.abs(q[0])<WHITE_ROOM.halfX-.28&&Math.abs(q[1])<WHITE_ROOM.halfZ-.28&&Math.hypot(...q)>WHITE_ROOM.treeRadius;
 function whiteStep(nav,v,dt){const magnitude=Math.hypot(...v),from=[...nav.position];if(magnitude>1e-5){const dx=v[0]/magnitude,dz=v[1]/magnitude;let len=Math.min(.25,Math.max(0,dt))*3.3;
  while(len>1e-5){const d=Math.min(.075,len),a=nav.position;const next=[[dx,dz],[dx,0],[0,dz]].map(([x,z])=>[a[0]+x*d,a[1]+z*d]).find(q=>whiteClear(q)&&Math.hypot(q[0]-a[0],q[1]-a[1])>.00001);if(!next)break;nav.position=next;len-=d;}}
@@ -457,14 +460,14 @@ export function visitorTick(state,enabled,command,t,dt,positions,sleeping,delta,
  const newDirection=command?.id&&command.id!==state.lastId&&PORTAL_DIRECTIONS.has(command.kind),tap=newDirection?delta(command.kind):null;
  if(state.location==='white'){
   state.request=null;state.lastId=command?.id;
-  const v=manual?vector:tap||[0,0],nav=whiteStep(state.nav,v,manual?dt:tap?Math.min(.065,Math.max(.035,dt)):0);
-  if(v[0]<-.005&&insideDoor(nav.position,WHITE_ROOM.doorX,WHITE_ROOM.doorZ,WHITE_ROOM.doorHalfWidth))return resetAcrossPortal(state,'office',command);
+  const v=manual?vector:tap||[0,0],before=[...state.nav.position],nav=whiteStep(state.nav,v,manual?dt:tap?Math.min(.065,Math.max(.035,dt)):0);
+  if(v[0]<-.005&&crossedDoor(before,nav.position,WHITE_ROOM.doorX,WHITE_ROOM.doorZ,WHITE_ROOM.doorHalfWidth))return resetAcrossPortal(state,'office',command);
   return nav;
  }
  state.location='office';
- const v=manual?vector:tap||[0,0];
+ const v=manual?vector:tap||[0,0],before=state.nav?.position?[...state.nav.position]:null;
  const nav=officeVisitorTick(state,true,command,t,dt,positions,sleeping,delta,held,options);
- if(nav&&v[0]<-.005&&!nav.seated&&insideDoor(nav.position,OFFICE_PORTAL.x,OFFICE_PORTAL.z,OFFICE_PORTAL.halfWidth))return resetAcrossPortal(state,'white',command);
+ if(nav&&v[0]<-.005&&!nav.seated&&crossedDoor(before,nav.position,OFFICE_PORTAL.x,OFFICE_PORTAL.z,OFFICE_PORTAL.halfWidth))return resetAcrossPortal(state,'white',command);
  return nav?{...nav,location:'office'}:null;
 }
 
