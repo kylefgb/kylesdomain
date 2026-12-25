@@ -3,7 +3,7 @@ import {useRef,useEffect,useState} from 'react';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {TEAM,STATUS,isBusy,isAvailable,breakMotion,socialVisit,MEETING_SPOTS,DESK_STYLES,DESK_POSITIONS,BREAK_SPOTS,HOME_SEATS,navigate,breakActivity,PARTITION_X,GLASS_SECTIONS,MEETING_TABLE,MEETING_CHAIRS,manilaClock,idleDeskMotion,teamMeeting,GAME_SEATS,TV_POSITION,TRASH_SPOT,agentBreak,isSofaSeat,monitorYaw,navigationPeers,NAP_SPOT} from './team';
+import {TEAM,STATUS,isBusy,isAvailable,breakMotion,socialVisit,MEETING_SPOTS,DESK_STYLES,DESK_POSITIONS,BREAK_SPOTS,HOME_SEATS,navigate,breakActivity,PARTITION_X,GLASS_SECTIONS,MEETING_TABLE,MEETING_CHAIRS,manilaClock,idleDeskMotion,teamMeeting,GAME_SEATS,TV_POSITION,TRASH_SPOT,agentBreak,isSofaSeat,monitorYaw,navigationPeers,NAP_SPOT,VISITOR_SPAWN,visitorTick} from './team';
 import OfficeFallback from './OfficeFallback';
 import {SCREEN_W,SCREEN_H,drawScreen,drawGameScreen,drawPortraitScreen} from './screenArt';
 import {WALL_W,WALL_H,drawWallDashboard,drawTeamPortrait} from './wallDashboard';
@@ -447,15 +447,24 @@ function buildOffice(scene){
     return {g,body,head,eyes,arms,workArms,legs,ring,napShadow,mug,book,page,phone,controller,paper,droplets,snack,can,desk:desks[i],home:DESKS[i],activity:ACTIVITIES[i],team:t};
   };
   const people=TEAM.map(character);
+  const vg=group(room,VISITOR_SPAWN[0],.16,VISITOR_SPAWN[1]),vb=group(vg,0,-.29,0);vg.visible=false;
+  const vskin=0xd7a57e,vshirt=0xdfaa4b,vblue=0x355c82;
+  box(vb,.59,.61,.38,0,1.38,0,vshirt);box(vb,.25,.47,.045,0,1.39,-.21,0xf6e3b4);box(vb,.50,.12,.39,0,1.09,0,vblue);
+  sphere(vb,.34,0,2.02,-.04,vskin,.96,1.05,.94,12);sphere(vb,.3,0,2.19,-.015,0x393e3c,1.06,.82,1,10);box(vb,.57,.07,.46,0,2.13,-.05,0x393e3c);
+  for(const sign of [-1,1])sphere(vb,.048,sign*.118,2.01,-.33,0x263032,.68,1,.72,8);
+  box(vb,.11,.022,.015,0,1.865,-.33,0x885b4e);
+  const va=[],vl=[];for(const sign of [-1,1]){const arm=group(vb,sign*.37,1.6,0);box(arm,.19,.30,.23,0,-.12,0,vshirt);const fore=group(arm,0,-.26,0);box(fore,.15,.26,.16,0,-.10,0,vskin);sphere(fore,.09,0,-.22,0,vskin,1,.8,.8);va.push({arm,fore});const leg=group(vb,sign*.16,1.09,.025);box(leg,.23,.42,.27,0,-.18,0,vblue);const shin=group(leg,0,-.36,0);box(shin,.21,.39,.23,0,-.17,0,vblue);box(shin,.25,.14,.38,0,-.37,-.09,0x253944);vl.push({leg,shin});}
+  const vRing=new THREE.Mesh(new THREE.RingGeometry(.48,.57,26),new THREE.MeshBasicMaterial({color:0xffc75a,transparent:true,opacity:.85,side:THREE.DoubleSide}));vRing.rotation.x=-Math.PI/2;vRing.position.y=.024;vg.add(vRing);
+  const visitor={g:vg,body:vb,arms:va,legs:vl};
   const wallBack=room.children.filter(o=>o.position.z < -7.30&&o.position.y>=.18);
   const wallLeft=room.children.filter(o=>o.position.x < -10.60&&o.position.y>=.18);
-  return {people,sky,room,loungeShade,lights,shades,hourHand,minuteHand,secondHand,wallBack,wallLeft,southWall,eastWall,wallDisplays,morningPatches,fridge,fridgeDoor,steam,waterFlow,trash,trashLid,tvCanvas,tvTex,tvLight};
+  return {people,visitor,sky,room,loungeShade,lights,shades,hourHand,minuteHand,secondHand,wallBack,wallLeft,southWall,eastWall,wallDisplays,morningPatches,fridge,fridgeDoor,steam,waterFlow,trash,trashLid,tvCanvas,tvTex,tvLight};
 }
 
-export default function OfficeScene({agents,connection,selected,onSelect,dark,command,meeting}){
-  const host=useRef(null),tags=useRef({}),world=useRef(null);
-  const latest=useRef({agents,connection,selected,onSelect,dark,meeting});
-  latest.current={agents,connection,selected,onSelect,dark,meeting};
+export default function OfficeScene({agents,connection,selected,onSelect,dark,command,meeting,visitorMode,visitorCommand}){
+  const host=useRef(null),tags=useRef({}),world=useRef(null),visitorTag=useRef(null);
+  const latest=useRef({agents,connection,selected,onSelect,dark,meeting,visitorMode,visitorCommand});
+  latest.current={agents,connection,selected,onSelect,dark,meeting,visitorMode,visitorCommand};
   const [failed,setFailed]=useState(false);
   useEffect(()=>{
     const el=host.current;if(!el)return;
@@ -475,9 +484,9 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
       sceneData=buildOffice(scene);
       const resize=()=>{let w=Math.max(el.clientWidth,1),h=Math.max(el.clientHeight,1);let aspect=w/h;let vertical= Math.max(23.3,32.4/aspect);camera.left=-vertical*aspect/2;camera.right=vertical*aspect/2;camera.top=vertical/2;camera.bottom=-vertical/2;camera.updateProjectionMatrix();renderer.setSize(w,h,false);};
       observer=new ResizeObserver(resize);observer.observe(el);resize();
-      const pointer=new THREE.Vector2(),ray=new THREE.Raycaster();let manualFridge=false,manualTrash=false;
+      const pointer=new THREE.Vector2(),ray=new THREE.Raycaster();let manualFridge=false,manualTrash=false;const visitorState={};const floorPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-.16);
       const onDown=e=>{down=[e.clientX,e.clientY]};
-      const onUp=e=>{if(!down||Math.hypot(down[0]-e.clientX,down[1]-e.clientY)>5)return;const rect=renderer.domElement.getBoundingClientRect();pointer.x=(e.clientX-rect.left)/rect.width*2-1;pointer.y=-(e.clientY-rect.top)/rect.height*2+1;ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(sceneData.people.map(p=>p.g),true).find(h=>h.object.userData.agent_id);if(hit){latest.current.onSelect(hit.object.userData.agent_id);return;}if(ray.intersectObject(sceneData.fridge,true).length){manualFridge=!manualFridge;return;}if(ray.intersectObject(sceneData.trash,true).length)manualTrash=!manualTrash;};
+      const onUp=e=>{if(!down||Math.hypot(down[0]-e.clientX,down[1]-e.clientY)>5)return;const rect=renderer.domElement.getBoundingClientRect();pointer.x=(e.clientX-rect.left)/rect.width*2-1;pointer.y=-(e.clientY-rect.top)/rect.height*2+1;ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(sceneData.people.map(p=>p.g),true).find(h=>h.object.userData.agent_id);if(hit){if(latest.current.visitorMode){visitorState.request={kind:"greet",index:TEAM.findIndex(a=>a.agent_id===hit.object.userData.agent_id)};}else latest.current.onSelect(hit.object.userData.agent_id);return;}if(ray.intersectObject(sceneData.fridge,true).length){manualFridge=!manualFridge;return;}if(ray.intersectObject(sceneData.trash,true).length){manualTrash=!manualTrash;return;}if(latest.current.visitorMode){const point=ray.ray.intersectPlane(floorPlane,new THREE.Vector3());if(point)visitorState.request={kind:"point",point:[point.x,point.z]};}};
       const onContextLost=e=>{e.preventDefault();disposed=true;cancelAnimationFrame(frame);setFailed(true);};
       renderer.domElement.addEventListener('webglcontextlost',onContextLost);
       renderer.domElement.addEventListener('pointerdown',onDown);renderer.domElement.addEventListener('pointerup',onUp);
@@ -486,7 +495,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
       const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
       function draw(ms){
         if(disposed)return;frame=requestAnimationFrame(draw);const t=ms*.001;const dt=lastFrame.t?Math.min(.06,t-lastFrame.t):.016;lastFrame.t=t;
-        const {agents,connection,selected,dark,meeting}=latest.current;
+        const {agents,connection,selected,dark,meeting,visitorMode,visitorCommand}=latest.current;
         const live=connection==='live';
         const dayTint=new THREE.Color(dark?0x162831:0xe2c8a6);
         scene.background.copy(dayTint);scene.fog.color.copy(scene.background);
@@ -511,6 +520,16 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         const availableFlags=sceneData.people.map(p=>live&&!reduced.matches&&isAvailable(agents.find(a=>a.agent_id===p.team.agent_id)?.status));
         availableFlags.forEach((available,i)=>{if(!available)breaks.delete(i);else if(!breaks.has(i))breaks.set(i,t);});
         const positions=paths.map((p,i)=>p.position||HOME_SEATS[i]),idleFlags=sceneData.people.map(p=>live&&!reduced.matches&&agents.find(a=>a.agent_id===p.team.agent_id)?.status==="idle");
+        const direction=kind=>{const vec=new THREE.Vector3();if(kind==='left'||kind==='right')vec.setFromMatrixColumn(camera.matrix,0).multiplyScalar(kind==='left'?-1:1);else camera.getWorldDirection(vec).multiplyScalar(kind==='down'?-1:1);vec.y=0;vec.normalize();return [vec.x,vec.z];};
+        const visitorNav=visitorTick(visitorState,visitorMode,visitorCommand,t,dt,positions,idleFlags[4]&&Math.hypot(positions[4][0]-NAP_SPOT[0],positions[4][1]-NAP_SPOT[1])<.12,direction);
+        const vp=sceneData.visitor;vp.g.visible=!!visitorNav;
+        if(visitorNav){vp.g.position.set(visitorNav.position[0],.16,visitorNav.position[1]);const angle=((visitorNav.face-vp.g.rotation.y+Math.PI*3)%(2*Math.PI))-Math.PI;vp.g.rotation.y+=angle*blend;
+          const stride=reduced.matches?0:visitorNav.gait;vp.body.position.y=-.29+(visitorNav.moving?Math.abs(Math.sin(stride))*.028:0);
+          vp.arms.forEach(({arm,fore},j)=>{arm.rotation.x=visitorNav.moving?Math.sin(stride+j*Math.PI)*.54:visitorNav.wave&&j===1?-1.95:0;arm.rotation.z=visitorNav.wave&&j===1?-.42+Math.sin(t*10)*.22:0;fore.rotation.x=visitorNav.wave&&j===1?.65:0;});
+          vp.legs.forEach(({leg,shin},j)=>{const step=Math.sin(stride+j*Math.PI);leg.rotation.x=visitorNav.moving?step*.60:0;shin.rotation.x=visitorNav.moving?-Math.max(0,-step)*.8:0;});
+          vp.g.updateMatrixWorld(true);let low=Infinity;for(const {shin} of vp.legs){const foot=shin.localToWorld(new THREE.Vector3(0,-.44,-.09));low=Math.min(low,foot.y);}vp.body.position.y+=THREE.MathUtils.clamp(.163-low,-.16,.16);
+          vp.g.updateMatrixWorld(true);if(visitorTag.current){v.set(0,2.39,0).applyMatrix4(vp.g.matrixWorld).project(camera);visitorTag.current.style.left=((v.x*.5+.5)*100)+'%';visitorTag.current.style.top=((-v.y*.5+.5)*100)+'%';visitorTag.current.style.visibility=v.z<1?'visible':'hidden';visitorTag.current.textContent=visitorNav.wave?'Visitor · Waving to '+visitorNav.waveName:'Visitor';}
+        }else if(visitorTag.current)visitorTag.current.style.visibility='hidden';
         const meetingMap=meeting?.id&&!reduced.matches?teamMeeting(t,meeting,meetingState,positions):null;
         if(meetingMap){socialState.visit=null;socialState.game=null;}
         const visits=meetingMap||socialVisit(t,availableFlags,breaks,socialState,idleFlags,positions);
@@ -524,7 +543,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
           const activity=phase.game?'game':phase.meeting?'meeting':phase.social?'talk':act.kind;
           const location=(phase.meeting||available&&!reduced.matches)&&(phase.hold||phase.moving&&!phase.returning||phase.interacting)?spot:home;
           const oldX=p.g.position.x,oldZ=p.g.position.z;
-          const peerPositions=paths.map((p,j)=>p.position||HOME_SEATS[j]);const peers=navigationPeers(peerPositions,i,idleFlags[4]&&Math.hypot(peerPositions[4][0]-NAP_SPOT[0],peerPositions[4][1]-NAP_SPOT[1])<.12);const nav=navigate(paths[i],i,location,dt,peers);
+          const peerPositions=paths.map((p,j)=>p.position||HOME_SEATS[j]);const peers=navigationPeers(peerPositions,i,idleFlags[4]&&Math.hypot(peerPositions[4][0]-NAP_SPOT[0],peerPositions[4][1]-NAP_SPOT[1])<.12);if(visitorNav)peers.push(visitorNav.position);const nav=navigate(paths[i],i,location,dt,peers);
           p.g.position.set(nav.position[0],.16,nav.position[1]);
           const targetRotation=nav.moving?nav.heading:nav.arrived&&location===spot?(phase.social?phase.face:act.rotation):0;
           const rotDelta=((targetRotation-p.g.rotation.y+Math.PI*3)%(2*Math.PI))-Math.PI;
@@ -611,9 +630,10 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
     controls.update();
   },[command]);
   const live=connection==='live';
-  if(failed)return <OfficeFallback {...{agents,connection,selected,onSelect,dark,command,meeting}}/>;
+  if(failed)return <OfficeFallback {...{agents,connection,selected,onSelect,dark,command,meeting,visitorMode,visitorCommand}}/>;
   return <div ref={host} className="scene-container" role="img" aria-label="An isometric 3D office showing six AI teammate avatars and their reported statuses">
     {<div className="scene-labels">
+      {visitorMode&&<div ref={visitorTag} className="scene-tag visitor-tag" style={{visibility:"hidden"}}>Visitor</div>}
       {agents.map(a=>{const s=live?a.status:'offline';const busy=isBusy(s);return <div key={a.agent_id} ref={e=>{tags.current[a.agent_id]=e}} className={`scene-tag ${busy?'busy':s==='offline'?'offline':''} ${selected===a.agent_id?'selected':''}`} style={{'--status':STATUS[s]?.color,visibility:'hidden'}}><span className="scene-speech" hidden/>{busy&&<i/>}{a.display_name} · {live?STATUS[s].label:'Unknown'}</div>})}
     </div>}
   </div>;

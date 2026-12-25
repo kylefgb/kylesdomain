@@ -182,7 +182,7 @@ const lineClear=(a,b,i)=>{
 const sofaSeat=BREAK_SPOTS[0],sofaEntry=[3.65,6.02];
 const seatAccess=[{seat:sofaSeat,entry:sofaEntry},...MEETING_CHAIRS.map(([x,z],j)=>({seat:[x,z],entry:[x,z+(j<3?-.90:.90)]})),...GAME_SEATS.map(([x,z])=>({seat:[x,z],entry:[x,6.02]}))];
 const inSeatLane=(point,seat,entry)=>Math.abs(point[0]-seat[0])<.09&&point[1]>=Math.min(seat[1],entry[1])-.03&&point[1]<=Math.max(seat[1],entry[1])+.03;
-const at=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<.03;
+const at=(a,b)=>!!a&&!!b&&Math.hypot(a[0]-b[0],a[1]-b[1])<.03;
 // Optional live peers become temporary circular obstacles during a detour.
 const peerLineClear=(a,b,peers=[])=>{
   const dx=b[0]-a[0],dz=b[1]-a[1],len=dx*dx+dz*dz;
@@ -260,4 +260,30 @@ export function navigate(state,i,target,dt,peers=[]){
 export function agentBreak(elapsed,i,status){
   if(i===4&&status==='idle'){if(!Number.isFinite(elapsed)||elapsed<6)return {progress:0,interacting:false,moving:false};const phase=elapsed-6;return {nap:true,hold:true,progress:1,moving:phase<10,interacting:true,returning:false,elapsed:phase};}
   return breakMotion(elapsed,i);
+}
+
+// Local visitor: this movement is never a reported employee or database status.
+export const VISITOR_SPAWN=[-9.5,-5.55];
+const visitorIndex=TEAM.length;
+const visitorSafe=(q,peers)=>clearFloor(q[0],q[1],visitorIndex,.34)&&!(Math.abs(q[0]-PARTITION_X)<.85&&q[1]>-1.92&&q[1]<1.62)&&peers.every(p=>!p||Math.hypot(q[0]-p[0],q[1]-p[1])>=.88);
+function visitorGoal(from,wanted,peers,radius=1.8){
+ const candidates=[wanted];for(let r=.35;r<=radius;r+=.35)for(let j=0;j<12;j++){const a=j*Math.PI/6;candidates.push([wanted[0]+r*Math.cos(a),wanted[1]+r*Math.sin(a)])}
+ for(const q of candidates){if(!visitorSafe(q,peers))continue;if(walkPath(from,q,visitorIndex,peers).length)return q;}return null;
+}
+export function visitorTick(state,enabled,command,t,dt,positions,sleeping,delta){
+ if(!enabled){state.active=false;state.request=null;state.pending=null;return null;}
+ const peers=navigationPeers(positions,visitorIndex,sleeping);
+ if(!state.active){const spawn=[VISITOR_SPAWN,[-9.1,-5.65],[-9.6,-4.7],[-8.5,-5.1],[-8.2,-4.1]].find(q=>visitorSafe(q,peers));if(!spawn)return null;Object.assign(state,{active:true,nav:{position:[...spawn]},goal:spawn,pending:null,waveUntil:0,lastId:command?.id});}
+ let request=state.request;state.request=null;
+ if(command?.id&&command.id!==state.lastId){state.lastId=command.id;request=command;}
+ const from=state.nav.position;
+ if(request){
+  state.pending=null;state.waveUntil=0;
+  if(request.kind==='greet'&&positions[request.index]){const q=positions[request.index];if(!(request.index===4&&sleeping)){state.pending=request.index;if(Math.hypot(q[0]-from[0],q[1]-from[1])<=1.85)state.goal=from;else{const target=visitorGoal(from,q,peers);if(target)state.goal=target;}}}
+  else if(request.kind==='point'){const target=visitorGoal(from,request.point,peers);if(target)state.goal=target;}
+  else if(['up','down','left','right'].includes(request.kind)){const d=delta(request.kind);const q=[from[0]+d[0]*1.05,from[1]+d[1]*1.05];const target=visitorGoal(from,q,peers,.7);if(target)state.goal=target;}
+ }
+ if(state.pending!=null){const q=positions[state.pending];if(state.pending===4&&sleeping)state.pending=null;else if(q&&Math.hypot(q[0]-from[0],q[1]-from[1])<=1.85){state.waveUntil=t+2;state.waveName=TEAM[state.pending].display_name;state.face=Math.atan2(-(q[0]-from[0]),-(q[1]-from[1]));state.goal=[...from];state.pending=null;}}
+ const nav=navigate(state.nav,visitorIndex,state.goal,dt,peers);
+ return {...nav,wave:t<state.waveUntil,waveName:state.waveName,face:t<state.waveUntil?state.face:nav.heading};
 }
