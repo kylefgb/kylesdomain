@@ -1,7 +1,8 @@
 'use client';
 import {useEffect,useRef,useState,memo} from 'react';
 import {TEAM,STATUS,isBusy,isAvailable,breakMotion,socialVisit,MEETING_SPOTS,DESK_STYLES,DESK_POSITIONS,BREAK_SPOTS,HOME_SEATS,navigate,breakActivity,PARTITION_X,GLASS_SECTIONS,MEETING_TABLE,MEETING_CHAIRS,manilaClock,idleDeskMotion,teamMeeting,GAME_SEATS,TV_POSITION,TRASH_SPOT,agentBreak,isSofaSeat,monitorYaw,navigationPeers,NAP_SPOT,VISITOR_SPAWN,visitorTick,deskMonitorPower,loungeVisit,markTVActivity} from './team';
-import {screenArtwork,SCREEN_W,SCREEN_H,gameArtwork,portraitArtwork,cityWindowData,poweredOffArtwork,televisionArtwork} from './screenArt';
+import {screenArtwork,SCREEN_W,SCREEN_H,gameArtwork,portraitArtwork,poweredOffArtwork,televisionArtwork} from './screenArt';
+import CityPerspectiveWindow from './CityPerspectiveWindow';
 
 const desks=DESK_POSITIONS;
 const activities=BREAK_SPOTS;
@@ -247,7 +248,7 @@ export default function OfficeFallback({agents,connection,selected,onSelect,dark
  <Box x={0} z={-8.0} y={.1} w={22.5} d={.11} h={.24} top="#a3b9ae" front="#849b94" side="#718d87"/>
  <Box x={-11.0} z={0} y={.1} w={.13} d={16.3} h={.24} top="#a3b9ae" front="#849b94" side="#718d87"/>
  <Box x={1.7} z={-7.98} y={2} w={14.35} d={.18} h={3.35} top="#e2ece8" front="#b7c9c4" side="#8ea9a6"/>
- {(()=>{const [left,top]=p(-5.35,5.19,-7.86);return <image data-window-skyline="true" href={cityWindowData(dark)} width="1500" height="310" preserveAspectRatio="none" transform={`matrix(${14.1*27/1500} ${14.1*12/1500} 0 ${3.05*33/310} ${left} ${top})`}/>})()}
+ {(()=>{const [left,top]=p(-5.35,5.19,-7.86);return <g transform={`matrix(${14.1*27/1500} ${14.1*12/1500} 0 ${3.05*33/310} ${left} ${top})`}><CityPerspectiveWindow dark={dark} viewX={view.x} viewY={view.y} zoom={view.zoom}/></g>})()}
  {Array.from({length:6},(_,j)=><g key={j}>{line([-5.4+j*2.84,2.09,-7.78],[-5.4+j*2.84,5.24,-7.78],'#f0f4f1',5)}</g>)}{line([-5.4,3.9,-7.77],[8.8,3.9,-7.77],'#f0f4f1',4)}
  <Box x={1.7} z={-7.79} y={1.94} w={14.7} d={.47} h={.17} top="#e8efeb" front="#bfcec7" side="#9bb5ad"/>
  {Array.from({length:11},(_,row)=>Array.from({length:9},(_,col)=>{const x=-11.0+col*.87+(row%2)*.43,y=.25+row*.45;return x>-3.45?null:poly([[x,y,-7.96],[x+.83,y,-7.96],[x+.83,y+.40,-7.96],[x,y+.40,-7.96]],['#c4c9c3','#d1d4cf','#bcc5c2'][(row+col)%3],{key:`brick${row}-${col}`})}))}

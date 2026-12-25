@@ -10,7 +10,7 @@ function OfficeMusic(){
  useEffect(()=>{let disposed=false;const audio=new Audio(new URL('office-jazz.mp3',window.location.href).href);audio.loop=true;audio.volume=.38;audio.preload='auto';player.current=audio;
  try{enabled.current=localStorage.getItem('office-jazz-muted')!=='yes';}catch{}if(!enabled.current)setMode('muted');
  const start=()=>{if(!enabled.current||disposed||document.hidden)return;audio.play().then(()=>{if(!disposed&&enabled.current)setMode('playing')}).catch(()=>{if(!disposed&&enabled.current)setMode('ready')})};
- const unlock=e=>{if(e.target?.closest?.('.office-music')||!audio.paused)return;start();};
+ const unlock=e=>{if(e.target?.closest?.('.office-music-widget')||!audio.paused)return;start();};
  const visibility=()=>{if(document.hidden){audio.pause();if(enabled.current)setMode('ready')}else start();};
  window.addEventListener('pointerdown',unlock);window.addEventListener('keydown',unlock);document.addEventListener('visibilitychange',visibility);start();
  return()=>{disposed=true;audio.pause();audio.src='';player.current=null;window.removeEventListener('pointerdown',unlock);window.removeEventListener('keydown',unlock);document.removeEventListener('visibilitychange',visibility)}},[]);
@@ -18,7 +18,7 @@ function OfficeMusic(){
  if(mode==='playing'){enabled.current=false;audio.pause();setMode('muted');try{localStorage.setItem('office-jazz-muted','yes')}catch{}}
  else{enabled.current=true;try{localStorage.removeItem('office-jazz-muted')}catch{}audio.play().then(()=>setMode('playing')).catch(()=>setMode('ready'));}
  };
- return <button className="office-music" onClick={toggle} aria-label={mode==='playing'?'Mute jazz music':'Play jazz music'} aria-pressed={mode==='playing'} title={mode==='playing'?'Original calm jazz · mute':'Original calm jazz · play'}>{mode==='playing'?'♫ Jazz on':mode==='muted'?'♪ Jazz muted':'♪ Play jazz'}</button>;
+ return <div className="office-music-widget"><button className="office-music" onClick={toggle} aria-label={mode==='playing'?'Mute jazz music':'Play jazz music'} aria-pressed={mode==='playing'} title={mode==='playing'?'Christmas jazz · mute':'Christmas jazz · play'}>{mode==='playing'?'♫ Jazz on':mode==='muted'?'♪ Jazz muted':'♪ Play jazz'}</button><a className="office-music-credit" href="office-jazz.mp3" target="_blank" rel="noopener noreferrer" title="Original holiday swing by Jonatan">Christmas at Kyle’s<br/><span>Original holiday jazz</span></a></div>;
 }
 export default function Page(){
  const {agents,connection,lastSync,error}=useOffice();

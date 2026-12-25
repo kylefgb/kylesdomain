@@ -5,7 +5,8 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {TEAM,STATUS,isBusy,isAvailable,breakMotion,socialVisit,MEETING_SPOTS,DESK_STYLES,DESK_POSITIONS,BREAK_SPOTS,HOME_SEATS,navigate,breakActivity,PARTITION_X,GLASS_SECTIONS,MEETING_TABLE,MEETING_CHAIRS,manilaClock,idleDeskMotion,teamMeeting,GAME_SEATS,TV_POSITION,TRASH_SPOT,agentBreak,isSofaSeat,monitorYaw,navigationPeers,NAP_SPOT,VISITOR_SPAWN,visitorTick,deskMonitorPower,loungeVisit,markTVActivity} from './team';
 import OfficeFallback from './OfficeFallback';
-import {SCREEN_W,SCREEN_H,drawScreen,drawGameScreen,drawPortraitScreen,cityWindowData,drawPoweredOff,drawTelevision} from './screenArt';
+import {createCityPortal} from './cityPortal';
+import {SCREEN_W,SCREEN_H,drawScreen,drawGameScreen,drawPortraitScreen,drawPoweredOff,drawTelevision} from './screenArt';
 import {WALL_W,WALL_H,drawWallDashboard,drawTeamPortrait} from './wallDashboard';
 
 const C={cream:0xf5f4eb,wall:0xe6e9e5,wood:0xb1beb2,darkWood:0x7b8b88,green:0x355d4d,metal:0x35464a,light:0xf1f4ef,ink:0x233b33,glass:0x9ccbd3};
@@ -66,8 +67,8 @@ function buildOffice(scene){
   box(room,.18,.28,16.3,-11.0,.29,0,C.darkWood);
   // Tall, luminous windows across the back, timber mullions and outdoor scene.
   box(room,14.7,3.25,.19,1.6,3.85,-7.93,C.darkWood);
-  const cityTextures=[false,true].map(night=>{const tex=new THREE.TextureLoader().load(cityWindowData(night));tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;return tex;});
-  const sky=box(room,14.3,2.9,.13,1.6,3.85,-7.80,0xffffff,{round:false,shadow:false,material:new THREE.MeshBasicMaterial({map:cityTextures[0],toneMapped:false})});
+  const cityPortal=createCityPortal();
+  const sky=box(room,14.3,2.9,.13,1.6,3.85,-7.80,0xffffff,{round:false,shadow:false,material:new THREE.MeshBasicMaterial({map:cityPortal.texture,toneMapped:false})});
   for(let j=0;j<6;j++)box(room,.17,3.1,.30,-5.55+j*2.87,3.85,-7.68,C.darkWood);
   box(room,14.65,.16,.36,1.6,4.06,-7.6,C.darkWood);
   box(room,14.65,.22,.53,1.6,2.19,-7.63,C.darkWood);
@@ -465,7 +466,7 @@ function buildOffice(scene){
   const visitorFixtures={fridge,trash,coffee,water,books:shelf,tv,sofa,...Object.fromEntries(visitorMeetingChairs.map((chair,i)=>["chair"+i,chair])),...Object.fromEntries(plants.flatMap((plant,i)=>plant?[['plant'+i,plant]]:[]))};Object.entries(visitorFixtures).forEach(([id,g])=>g.traverse(o=>{if(o.isMesh)o.userData.visitorFixture=id;}));
   const wallBack=room.children.filter(o=>o.position.z < -7.30&&o.position.y>=.18);
   const wallLeft=room.children.filter(o=>o.position.x < -10.60&&o.position.y>=.18);
-  return {people,visitor,visitorFixtures,sky,cityTextures,room,loungeShade,lights,shades,hourHand,minuteHand,secondHand,wallBack,wallLeft,southWall,eastWall,wallDisplays,morningPatches,fridge,fridgeDoor,steam,waterFlow,trash,trashLid,tvCanvas,tvTex,tvLight};
+  return {people,visitor,visitorFixtures,sky,cityPortal,room,loungeShade,lights,shades,hourHand,minuteHand,secondHand,wallBack,wallLeft,southWall,eastWall,wallDisplays,morningPatches,fridge,fridgeDoor,steam,waterFlow,trash,trashLid,tvCanvas,tvTex,tvLight};
 }
 
 export default function OfficeScene({agents,connection,selected,onSelect,dark,command,meeting,visitorMode,visitorCommand,visitorHeld}){
@@ -509,7 +510,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         ambient.intensity=dark?.43:1.35;
         sun.intensity=dark?.17:2.55;
         sun.color.lerp(new THREE.Color(dark?0x8aa8cc:0xffc783),.075);
-        if(sceneData.sky.material.map!==sceneData.cityTextures[dark?1:0]){sceneData.sky.material.map=sceneData.cityTextures[dark?1:0];sceneData.sky.material.needsUpdate=true;}sceneData.morningPatches.visible=!dark;
+        sceneData.morningPatches.visible=!dark;
 
         fill.intensity=dark?.20:.38;
         ambient.color.lerp(new THREE.Color(dark?0x7595b4:0xffd6a1),.075);
@@ -517,6 +518,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         for(const mat of sceneData.shades)mat.emissiveIntensity=dark?.85:.02;
         const clock=manilaClock();sceneData.hourHand.rotation.y=-clock.hour*Math.PI/180;sceneData.minuteHand.rotation.y=-clock.minute*Math.PI/180;sceneData.secondHand.rotation.y=-clock.second*Math.PI/180;
         controls.update();camera.updateMatrixWorld();
+        if(camera.position.z>=-1)sceneData.cityPortal.update(renderer,camera,dark);
         for(const o of sceneData.wallBack)o.visible=camera.position.z>=-1;
         for(const o of sceneData.wallLeft)o.visible=camera.position.x>=-1;
         sceneData.southWall.visible=camera.position.z<-1;sceneData.eastWall.visible=camera.position.x<-1;
@@ -635,7 +637,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         renderer.render(scene,camera);
       }
       frame=requestAnimationFrame(draw);
-      return ()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();renderer.domElement.removeEventListener('webglcontextlost',onContextLost);renderer.domElement.removeEventListener('pointerdown',onDown);renderer.domElement.removeEventListener('pointerup',onUp);controls.dispose();scene.traverse(o=>{if(o.isMesh){o.geometry?.dispose();if(o.material?.map)o.material.map.dispose();o.material?.dispose();}});sceneData?.cityTextures?.forEach(tex=>tex.dispose());renderer.dispose();renderer.domElement.remove();world.current=null;};
+      return ()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();renderer.domElement.removeEventListener('webglcontextlost',onContextLost);renderer.domElement.removeEventListener('pointerdown',onDown);renderer.domElement.removeEventListener('pointerup',onUp);controls.dispose();scene.traverse(o=>{if(o.isMesh){o.geometry?.dispose();if(o.material?.map)o.material.map.dispose();o.material?.dispose();}});sceneData?.cityPortal?.dispose();renderer.dispose();renderer.domElement.remove();world.current=null;};
     }catch(e){console.error('Office renderer:',e);setFailed(true);renderer?.dispose();renderer?.domElement.remove();return ()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();controls?.dispose();};}
   },[]);
   useEffect(()=>{
