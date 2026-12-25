@@ -233,12 +233,27 @@ function buildOffice(scene){
   box(kitchen,1.94,1.35,1.10,0,.8,0,0x9ba98c);
   box(kitchen,1.96,.16,1.15,0,1.54,0,0xeaddc3);
   for(const xx of [-.46,.46]){box(kitchen,.87,.96,.06,xx,.81,.57,0xb7c2a5);box(kitchen,.25,.055,.075,xx,1.16,.63,0x647764);}
-  box(kitchen,.84,.57,.67,-.47,1.91,-.12,0x60716b);box(kitchen,.63,.40,.055,-.51,1.91,.24,0x243936);box(kitchen,.12,.39,.05,-.06,1.91,.24,0xd9e4d8);
-  cylinder(kitchen,.08,.08,.08,-.06,1.85,.29,0xcbbd90);
+  // Brushed metal microwave, inset reflective glass, separate keypad, display and vents.
+  const steel=new THREE.MeshStandardMaterial({color:0xa6afae,metalness:.38,roughness:.37});
+  const glass=new THREE.MeshStandardMaterial({color:0x182b30,metalness:.12,roughness:.16});
+  box(kitchen,.84,.57,.67,-.47,1.91,-.12,0x9fa9a6,{material:steel});
+  box(kitchen,.64,.43,.048,-.55,1.91,.235,0x39494b);
+  box(kitchen,.53,.34,.026,-.57,1.91,.266,0x13272d,{material:glass});
+  box(kitchen,.42,.024,.006,-.57,2.045,.282,0x688995,{shadow:false});
+  box(kitchen,.035,.31,.043,-.285,1.91,.30,0xb9c3c1,{shadow:false});
+  for(const yy of [1.78,2.04])box(kitchen,.05,.05,.07,-.285,yy,.30,0x71837f,{shadow:false});
+  box(kitchen,.16,.44,.055,-.145,1.91,.24,0x546565);
+  box(kitchen,.115,.085,.012,-.145,2.055,.276,0x193538,{shadow:false});
+  for(let j=0;j<3;j++)box(kitchen,.024,.013,.008,-.179+j*.033,2.055,.285,0x93dcba,{shadow:false});
+  for(let j=0;j<4;j++)box(kitchen,.088,.025,.012,-.145,1.99-j*.04,.277,0xaab5b1,{shadow:false,round:false});
+  const dial=cylinder(kitchen,.045,.045,.04,-.145,1.80,.292,0xd2d9d6);dial.rotation.x=Math.PI/2;
+  for(let j=0;j<6;j++)box(kitchen,.040,.009,.17,-.80+j*.052,2.201,-.17,0x647774,{shadow:false,round:false});
   box(kitchen,.73,.035,.57,.51,1.64,.03,0x849a94);box(kitchen,.61,.04,.43,.51,1.665,.03,0x536b65);
   box(kitchen,.07,.27,.07,.51,1.79,-.23,0xb6c5bd);box(kitchen,.07,.07,.28,.51,1.94,-.13,0xb6c5bd);
   cylinder(kitchen,.23,.15,.10,.48,1.72,.43,0xdcc8a2);
   for(let j=0;j<4;j++)sphere(kitchen,.10,.36+(j%2)*.14,1.83+(j%2)*.04,.35+Math.floor(j/2)*.13,[0xcb7862,0xe3b760,0x8eaa60,0xbc875f][j]);
+  // Two wall plates and cantilever arms support the task light.
+  for(const x of [-.48,.48]){box(kitchen,.16,.27,.10,x,2.75,-.70,0x596964,{shadow:false});box(kitchen,.09,.09,1.12,x,2.75,-.14,0x596964,{shadow:false});}
   accent(kitchen,0,2.75,.42,1.28,5.5,3.3);
   // Refrigerator with interior shelves, snacks and a hinged door.
   const fridge=group(room,-10.32,0,4.87);fridge.rotation.y=Math.PI/2;
