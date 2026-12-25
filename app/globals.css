@@ -161,3 +161,5 @@ html,body{height:100%;margin:0;overflow:hidden;background:#f7faf8}
 .office-music{position:absolute;z-index:22;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));border:1px solid #a0b9a9;color:#254c43;background:#f7faf6e8;box-shadow:0 2px 8px #233c3425;border-radius:24px;padding:9px 14px;font-size:12px;font-weight:750;cursor:pointer}.office-music[aria-pressed=true]{color:#e7f3e8;background:#315d4e;border-color:#7eaf96}.night .office-music{background:#263b3de8;color:#dcece7;border-color:#658381}
 
 .fallback-person.tvOff .fallback-arm.b{transform-origin:14px -41px;animation:office-gesture 1s ease-in-out alternate infinite}
+
+.seat-control{cursor:pointer;outline:none}.seat-control:hover circle,.seat-control:focus-visible circle{fill:#217f82;stroke:#fff0bd;stroke-width:2.2}
