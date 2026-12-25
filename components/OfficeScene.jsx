@@ -500,7 +500,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
       const v=new THREE.Vector3(), breaks=new Map(), socialState={}, meetingState={}, paths=sceneData.people.map(()=>({})), lastFrame={t:0};
       const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
       function draw(ms){
-        if(disposed)return;frame=requestAnimationFrame(draw);const t=ms*.001;const dt=lastFrame.t?Math.min(.06,t-lastFrame.t):.016;lastFrame.t=t;
+        if(disposed)return;frame=requestAnimationFrame(draw);const t=ms*.001;const elapsed=lastFrame.t?Math.max(0,t-lastFrame.t):.016;const dt=Math.min(.06,elapsed),visitorDt=Math.min(.20,elapsed);lastFrame.t=t;
         const {agents,connection,selected,dark,meeting,visitorMode,visitorCommand,visitorHeld}=latest.current;
         const live=connection==='live';
         const dayTint=new THREE.Color(dark?0x162831:0xe2c8a6);
@@ -527,7 +527,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         availableFlags.forEach((available,i)=>{if(!available)breaks.delete(i);else if(!breaks.has(i))breaks.set(i,t);});
         const positions=paths.map((p,i)=>p.position||HOME_SEATS[i]),idleFlags=sceneData.people.map(p=>live&&!reduced.matches&&agents.find(a=>a.agent_id===p.team.agent_id)?.status==="idle");
         const direction=kind=>{const vec=new THREE.Vector3();if(kind==='left'||kind==='right')vec.setFromMatrixColumn(camera.matrix,0).multiplyScalar(kind==='left'?-1:1);else camera.getWorldDirection(vec).multiplyScalar(kind==='down'?-1:1);vec.y=0;vec.normalize();return [vec.x,vec.z];};
-        const visitorNav=visitorTick(visitorState,visitorMode,visitorCommand,t,dt,positions,false,direction,[...(visitorHeld?.current?.values()||[])]);
+        const visitorNav=visitorTick(visitorState,visitorMode,visitorCommand,t,visitorDt,positions,false,direction,[...(visitorHeld?.current?.values()||[])]);
         const vp=sceneData.visitor;vp.g.visible=!!visitorNav;
         if(visitorNav){vp.g.position.set(visitorNav.position[0],.16,visitorNav.position[1]);const angle=((visitorNav.face-vp.g.rotation.y+Math.PI*3)%(2*Math.PI))-Math.PI;vp.g.rotation.y+=angle*blend;
           const stride=reduced.matches?0:visitorNav.gait;vp.body.position.y=-.29+(visitorNav.moving?Math.abs(Math.sin(stride))*.028:0);

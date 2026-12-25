@@ -301,14 +301,14 @@ export function visitorTick(state,enabled,command,t,dt,positions,sleeping,delta,
  if(Math.hypot(...vector)>.001){state.pending=null;state.fixture=null;state.action=null;state.waveUntil=0;state.manual=true;state.nav.target=null;state.nav.path=[];const nav=moveVisitorDirect(state.nav,vector,dt,peers);state.goal=[...nav.position];return {...nav,wave:false,face:nav.heading,action:null};}
  if(state.manual){state.manual=false;state.goal=[...from];if(visitorInDoor(from)){const q=[PARTITION_X+(from[0]<PARTITION_X?-1:1)*1.02,from[1]];const goal=visitorGoal(from,q,peers,.7);if(goal)state.goal=goal;}}
  if(request){state.pending=null;state.fixture=null;state.action=null;state.waveUntil=0;
-  if(request.kind==='fixture'&&VISITOR_FIXTURES[request.fixture]){const f=VISITOR_FIXTURES[request.fixture];const target=f.spots.find(q=>visitorSafe(q,peers)&&walkPath(from,q,visitorIndex,peers).length);if(target){state.goal=target;state.fixture=request.fixture;state.requestAt=t;}}
+  if(request.kind==='fixture'&&VISITOR_FIXTURES[request.fixture]){const f=VISITOR_FIXTURES[request.fixture];const target=f.spots.find(q=>visitorSafe(q,peers)&&walkPath(from,q,visitorIndex,peers).length);if(target){state.goal=target;state.fixture=request.fixture;state.requestAt=t;state.travelElapsed=0;}}
   else if(request.kind==='greet'&&positions[request.index]){const q=positions[request.index];if(!(request.index===4&&sleeping)){state.pending=request.index;if(Math.hypot(q[0]-from[0],q[1]-from[1])<=1.85)state.goal=from;else{const target=visitorGoal(from,q,peers);if(target)state.goal=target;}}}
   else if(request.kind==='point'){const target=visitorGoal(from,request.point,peers);if(target)state.goal=target;}
   else if(['up','down','left','right'].includes(request.kind)){const d=delta(request.kind);const q=[from[0]+d[0]*.75,from[1]+d[1]*.75];const target=visitorGoal(from,q,peers,.45);if(target)state.goal=target;}
  }
  if(state.pending!=null){const q=positions[state.pending];if(state.pending===4&&sleeping)state.pending=null;else if(q&&Math.hypot(q[0]-from[0],q[1]-from[1])<=1.85){state.waveUntil=t+2;state.waveName=TEAM[state.pending].display_name;state.face=Math.atan2(-(q[0]-from[0]),-(q[1]-from[1]));state.goal=[...from];state.pending=null;}}
  const nav=navigate(state.nav,visitorIndex,state.goal,dt,peers);
- if(state.fixture){if(nav.arrived){const f=VISITOR_FIXTURES[state.fixture];state.action=state.fixture;state.actionStart=t;state.actionUntil=t+f.duration;state.face=Math.atan2(-(f.center[0]-nav.position[0]),-(f.center[1]-nav.position[1]));state.fixture=null;}else if(t-state.requestAt>22){state.fixture=null;state.goal=[...nav.position];}}
+ if(state.fixture){state.travelElapsed=(state.travelElapsed||0)+dt;if(nav.arrived){const f=VISITOR_FIXTURES[state.fixture];state.action=state.fixture;state.actionStart=t;state.actionUntil=t+f.duration;state.face=Math.atan2(-(f.center[0]-nav.position[0]),-(f.center[1]-nav.position[1]));state.fixture=null;}else if(state.travelElapsed>22){state.fixture=null;state.goal=[...nav.position];}}
  if(state.action&&t>=state.actionUntil)state.action=null;
  return {...nav,wave:t<state.waveUntil,waveName:state.waveName,face:t<state.waveUntil||state.action?state.face:nav.heading,action:state.action,actionLabel:state.action?VISITOR_FIXTURES[state.action].label:null,actionTime:state.action?t-state.actionStart:0};
 }
