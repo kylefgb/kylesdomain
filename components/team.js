@@ -122,7 +122,7 @@ export const BREAK_SPOTS=[[3.65,6.95],[-8.7,-1.5],[-8.8,3.15],[-7.1,-5.63],[1.55
 export const KITCHEN_SPOTS=[[-8.65,.32],[-8.65,1.50]];
 export function breakActivity(i,phase){
   const cycle=phase.cycle||0;
-  if((i===2&&cycle%2===0)||(cycle>0&&(i+cycle)%3===0))return {kind:'snack',position:KITCHEN_SPOTS[i%2],rotation:Math.PI/2,line:'Snack time!'};
+  if((i===2&&cycle%2===0)||(cycle>0&&(i+cycle)%3===0))return cycle%2===0?{kind:'fridge',position:[-8.77,5.14],rotation:Math.PI/2,line:'Let’s get a snack!'}:{kind:'snack',position:KITCHEN_SPOTS[i%2],rotation:Math.PI/2,line:'Snack time!'};
   const kinds=['lounge','coffee','water','books','books','plant'],lines=['A little rest.','Coffee time!','Staying hydrated.','A good read.','Quick reading break.','Time to water the plant!'];
   return {kind:kinds[i],position:BREAK_SPOTS[i],rotation:[0,Math.PI/2,Math.PI/2,0,-Math.PI/2,-Math.PI/2][i],line:lines[i]};
 }

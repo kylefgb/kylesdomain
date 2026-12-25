@@ -170,9 +170,19 @@ function buildOffice(scene){
   box(kitchen,.07,.27,.07,.51,1.79,-.23,0xb6c5bd);box(kitchen,.07,.07,.28,.51,1.94,-.13,0xb6c5bd);
   cylinder(kitchen,.23,.15,.10,.48,1.72,.43,0xdcc8a2);
   for(let j=0;j<4;j++)sphere(kitchen,.10,.36+(j%2)*.14,1.83+(j%2)*.04,.35+Math.floor(j/2)*.13,[0xcb7862,0xe3b760,0x8eaa60,0xbc875f][j]);
+  // Refrigerator with interior shelves, snacks and a hinged door.
   const fridge=group(room,-10.32,0,4.87);fridge.rotation.y=Math.PI/2;
-  box(fridge,1.15,2.75,1.10,0,1.5,0,0xd9ddd0);box(fridge,1.10,1.76,.08,0,1.08,.57,0xe6ebdd);box(fridge,1.10,.77,.08,0,2.40,.57,0xe1e6d9);
-  box(fridge,.06,.48,.08,.42,1.42,.66,0x70847b);box(fridge,.06,.29,.08,.42,2.41,.66,0x70847b);
+  box(fridge,1.15,2.75,1.10,0,1.5,0,0xd9ddd0);
+  box(fridge,.98,1.66,.034,0,1.08,.565,0x526561,{shadow:false});
+  for(let j=0;j<3;j++){
+    const y=.45+j*.48;box(fridge,.97,.055,.10,0,y,.59,0xe8eee6);
+    for(let k=0;k<3;k++)box(fridge,.19,.16+(k%2)*.08,.08,-.31+k*.30,y+.12,.60,[0xe0a066,0x92b7a1,0xc9d4d4,0xc47e6a][(j+k)%4]);
+  }
+  const fridgeDoor=group(fridge,.55,0,.63);
+  box(fridgeDoor,1.10,1.76,.085,-.55,1.08,0,0xe6ebdd);
+  box(fridgeDoor,.06,.48,.09,-.94,1.42,.08,0x70847b);
+  box(fridge,1.10,.77,.08,0,2.40,.57,0xe1e6d9);box(fridge,.06,.29,.08,.42,2.41,.66,0x70847b);
+  fridge.traverse(o=>{if(o.isMesh)o.userData.fridge=true;});
   // Water dispenser: translucent blue jug, molded ridges, tap controls and recessed cup tray.
   const water=group(room,-10.12,0,3.12);water.rotation.y=Math.PI/2;
   box(water,.86,1.49,.82,0,.89,0,0xe9ece1);box(water,.88,.15,.84,0,1.66,0,0xd4e0d6);
@@ -340,7 +350,7 @@ function buildOffice(scene){
   const people=TEAM.map(character);
   const wallBack=room.children.filter(o=>o.position.z < -7.30&&o.position.y>=.18);
   const wallLeft=room.children.filter(o=>o.position.x < -10.60&&o.position.y>=.18);
-  return {people,sky,room,loungeShade,lights,shades,hourHand,minuteHand,secondHand,wallBack,wallLeft,southWall,eastWall,southSky,eastSky,morningPatches};
+  return {people,sky,room,loungeShade,lights,shades,hourHand,minuteHand,secondHand,wallBack,wallLeft,southWall,eastWall,southSky,eastSky,morningPatches,fridge,fridgeDoor};
 }
 
 export default function OfficeScene({agents,connection,selected,onSelect,dark,command}){
@@ -366,9 +376,9 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
       sceneData=buildOffice(scene);
       const resize=()=>{let w=Math.max(el.clientWidth,1),h=Math.max(el.clientHeight,1);let aspect=w/h;let vertical= Math.max(23.3,32.4/aspect);camera.left=-vertical*aspect/2;camera.right=vertical*aspect/2;camera.top=vertical/2;camera.bottom=-vertical/2;camera.updateProjectionMatrix();renderer.setSize(w,h,false);};
       observer=new ResizeObserver(resize);observer.observe(el);resize();
-      const pointer=new THREE.Vector2(),ray=new THREE.Raycaster();
+      const pointer=new THREE.Vector2(),ray=new THREE.Raycaster();let manualFridge=false;
       const onDown=e=>{down=[e.clientX,e.clientY]};
-      const onUp=e=>{if(!down||Math.hypot(down[0]-e.clientX,down[1]-e.clientY)>5)return;const rect=renderer.domElement.getBoundingClientRect();pointer.x=(e.clientX-rect.left)/rect.width*2-1;pointer.y=-(e.clientY-rect.top)/rect.height*2+1;ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(sceneData.people.map(p=>p.g),true).find(h=>h.object.userData.agent_id);if(hit)latest.current.onSelect(hit.object.userData.agent_id);};
+      const onUp=e=>{if(!down||Math.hypot(down[0]-e.clientX,down[1]-e.clientY)>5)return;const rect=renderer.domElement.getBoundingClientRect();pointer.x=(e.clientX-rect.left)/rect.width*2-1;pointer.y=-(e.clientY-rect.top)/rect.height*2+1;ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(sceneData.people.map(p=>p.g),true).find(h=>h.object.userData.agent_id);if(hit){latest.current.onSelect(hit.object.userData.agent_id);return;}if(ray.intersectObject(sceneData.fridge,true).length)manualFridge=!manualFridge;};
       const onContextLost=e=>{e.preventDefault();disposed=true;cancelAnimationFrame(frame);setFailed(true);};
       renderer.domElement.addEventListener('webglcontextlost',onContextLost);
       renderer.domElement.addEventListener('pointerdown',onDown);renderer.domElement.addEventListener('pointerup',onUp);
@@ -400,7 +410,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         const availableFlags=sceneData.people.map(p=>live&&!reduced.matches&&isAvailable(agents.find(a=>a.agent_id===p.team.agent_id)?.status));
         availableFlags.forEach((available,i)=>{if(!available)breaks.delete(i);else if(!breaks.has(i))breaks.set(i,t);});
         const idleFlags=sceneData.people.map(p=>live&&!reduced.matches&&agents.find(a=>a.agent_id===p.team.agent_id)?.status==="idle");
-        const visits=socialVisit(t,availableFlags,breaks,socialState,idleFlags);
+        const visits=socialVisit(t,availableFlags,breaks,socialState,idleFlags);let autoFridge=false;
         for(let i=0;i<sceneData.people.length;i++){
           const p=sceneData.people[i],a=agents.find(a=>a.agent_id===p.team.agent_id)||p.team;
           const status=live?a.status:'offline',working=isBusy(status),available=isAvailable(status),home=[p.home[0],p.home[1]+1.55];
@@ -417,6 +427,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
           p.g.rotation.y+=rotDelta*blend;
           const walking=nav.moving&&!nav.arrived;const gait=nav.gait;
           const interacting=available&&phase.interacting&&nav.arrived;
+          if(interacting&&activity==="fridge"&&phase.elapsed<14)autoFridge=true;
           const sitting=nav.seated&&!walking;
           p.body.position.y=THREE.MathUtils.lerp(p.body.position.y,sitting?-.26:-.29+(walking?Math.abs(Math.sin(gait))*.028:0),blend);
           p.body.rotation.z=walking?Math.sin(gait)*.026:interacting&&phase.spar?(phase.punch-phase.recoil)*.055:interacting&&!reduced.matches?Math.sin(t+i)*.018:0;
@@ -429,7 +440,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
             if(working&&!walking&&!reduced.matches){targetX=1.02+Math.sin(t*12+j*1.5)*.093;targetFore=.55+Math.sin(t*15+j*2)*.115;}
             else if(interacting){
               targetX=.12;targetFore=.20;
-              if(activity==='coffee'||activity==='water'||activity==='snack'){const sip=.5+.5*Math.sin(t*2.1);targetX=j===1?.65+.55*sip:.25;targetFore=j===1?.50+.90*sip:.25;}
+              if(activity==='coffee'||activity==='water'||activity==='snack'||activity==='fridge'){const sip=.5+.5*Math.sin(t*2.1);targetX=j===1?.65+.55*sip:.25;targetFore=j===1?.50+.90*sip:.25;}
               if(activity==='books'){targetX=.85;targetFore=.65;}
               if(activity==='talk'){targetX=phase.speaking&&j===1?.75+Math.sin(t*4)*.44:.22;targetFore=phase.speaking?.70:.28;}
               if(activity==='spar'){targetX=j===1?1.0+(phase.punch||0)*.66:1.0;targetFore=j===1?1.05-(phase.punch||0)*1.0:1.0;}
@@ -452,7 +463,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
           p.legs.forEach(({leg,shin},j)=>{const stride=Math.sin(gait+j*Math.PI);leg.rotation.x=THREE.MathUtils.lerp(leg.rotation.x,sitting?1.44:walking?stride*.64:0,blend);shin.rotation.x=THREE.MathUtils.lerp(shin.rotation.x,sitting?-1.44:walking?-Math.max(0,-stride)*.84:0,blend);});
           // Ground-contact IK correction: lowest shoe touches the room floor on every standing frame.
           if(!sitting){p.g.updateMatrixWorld(true);let low=Infinity;for(const {shin} of p.legs){const foot=shin.localToWorld(new THREE.Vector3(0,-.44,-.09));low=Math.min(low,foot.y);}p.body.position.y+=THREE.MathUtils.clamp(.163-low,-.16,.16);}
-          p.snack.visible=interacting&&activity==='snack';p.can.visible=interacting&&activity==='plant';
+          p.snack.visible=interacting&&(activity==='snack'||activity==='fridge');p.can.visible=interacting&&activity==='plant';
           p.mug.visible=interacting&&['coffee','water'].includes(activity);
           p.book.visible=interacting&&activity==='books';
           p.ring.material.opacity=selected===p.team.agent_id ? .90 : working ? .45 : 0;
@@ -461,6 +472,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
           const label=tags.current[p.team.agent_id];
           if(label){const speech=label.querySelector('.scene-speech');const line=interacting?(phase.social?phase.line:(phase.elapsed%11<5?act.line:"")):"";if(speech){speech.textContent=line||"";speech.hidden=!line;}p.g.updateMatrixWorld();v.set(0,2.62+p.body.position.y,0).applyMatrix4(p.g.matrixWorld).project(camera);label.style.left=((v.x*.5+.5)*100)+'%';label.style.top=((-v.y*.5+.5)*100)+'%';label.style.visibility=v.z<1&&v.x>-1.1&&v.x<1.1&&v.y>-1.1&&v.y<1.1?'visible':'hidden';}
         }
+        sceneData.fridgeDoor.rotation.y=THREE.MathUtils.lerp(sceneData.fridgeDoor.rotation.y,(manualFridge||autoFridge)?1.33:0,blend);
         renderer.render(scene,camera);
       }
       frame=requestAnimationFrame(draw);
