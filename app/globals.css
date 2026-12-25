@@ -174,3 +174,11 @@ html,body{height:100%;margin:0;overflow:hidden;background:#f7faf8}
 @media(max-width:640px){.immersive-office.menu-open .office-flyout{width:min(315px,calc(100vw - 24px));right:12px;top:104px;bottom:auto;max-height:min(46dvh,max(100px,calc(100dvh - 335px)))}.immersive-office.menu-open .visitor-tools{max-width:min(180px,52vw)}.immersive-office.menu-open .visitor-help{display:none}.immersive-office.menu-open .visitor-pad{grid-template-columns:repeat(3,44px);grid-template-rows:repeat(2,44px);gap:4px}.immersive-office.menu-open .visitor-dir{min-height:44px;width:44px;padding:7px}.immersive-office.menu-open .dashboard-toggle,.immersive-office.menu-open .visitor-toggle{font-size:11px;padding:7px 8px}}
 /* Keep the live status control clear of the right D-pad target on compact phones. */
 @media(max-width:360px){.immersive-office .office-menu-button{bottom:110px;right:12px;max-width:calc(100vw - 170px);gap:5px}.immersive-office .office-menu-count{display:none}.immersive-office .office-menu-button span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+/* Visual-only seasonal interaction; nothing changes actual employee work status. */
+.horse-svg-head{transform-origin:16px -8px;animation:horse-rest 3.2s ease-in-out infinite}
+.horse-svg-head.petting{animation:horse-pet 1s ease-in-out infinite alternate}
+@keyframes horse-rest{50%{transform:rotate(2deg) translateY(.6px)}}
+@keyframes horse-pet{from{transform:rotate(-6deg)}to{transform:rotate(-11deg)}}
+.horse-pet-hand{animation:horse-pat .65s ease-in-out infinite alternate}
+@keyframes horse-pat{to{transform:translateY(-2px)}}
+@media(prefers-reduced-motion:reduce){.horse-svg-head,.horse-pet-hand{animation:none!important}}
