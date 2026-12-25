@@ -6,6 +6,7 @@ import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUt
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {TEAM,STATUS,isBusy,isAvailable,breakMotion,socialVisit,MEETING_SPOTS,DESK_STYLES,DESK_POSITIONS,BREAK_SPOTS,HOME_SEATS,navigate,breakActivity,PARTITION_X,GLASS_SECTIONS,MEETING_TABLE,MEETING_CHAIRS,manilaClock,idleDeskMotion,teamMeeting,GAME_SEATS,TV_POSITION,TRASH_SPOT,agentBreak,isSofaSeat,monitorYaw,navigationPeers,NAP_SPOT,VISITOR_SPAWN,visitorTick,deskMonitorPower,loungeVisit,markTVActivity,TABLE_DROP,COFFEE_TABLE_DROP} from './team';
 import OfficeFallback from './OfficeFallback';
+import {PAMASAHE_LOGO,LOGO_WIDTH,LOGO_HEIGHT} from './pamasaheLogo';
 import {createCityPortal} from './cityPortal';
 import {SCREEN_W,SCREEN_H,drawScreen,drawGameScreen,drawPortraitScreen,drawPoweredOff,drawTelevision} from './screenArt';
 import {WALL_W,WALL_H,drawWallDashboard,drawTeamPortrait} from './wallDashboard';
@@ -181,7 +182,20 @@ function buildOffice(scene){
   // Wall feature label via a generated CanvasTexture (original lettering).
   function plaque(str,small,w,h,x,y,z,orient){
     const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=512;let ctx=canvas.getContext('2d');ctx.fillStyle='#e8eeeb';ctx.fillRect(0,0,1024,512);ctx.fillStyle='#355548';ctx.font='bold 103px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(str,512,205);ctx.font='bold 36px sans-serif';ctx.letterSpacing='8px';ctx.fillStyle='#65878b';ctx.fillText(small,512,320);const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tex}));m.position.set(x,y,z);m.rotation.y=orient;room.add(m);}
-  plaque("KYLE'S DOMAIN",'AI WORKSPACE',3.6,1.55,-10.98,4.7,-1.75,Math.PI/2);
+  // A warm slatted feature wall, shallow mounted plaque and raised exact brand shapes.
+  const brand=group(room,-10.99,4.66,-1.75);brand.rotation.y=Math.PI/2;brand.name='Pamasahe dimensional wall sign';
+  box(brand,4.46,1.68,.06,0,0,.015,0x8c6549,{shadow:false,round:false});
+  for(let j=0;j<23;j++)box(brand,.11,1.68,.045,-2.16+j*.196,0,.054,[0xb59069,0x9e7958,0xb18a66][j%3],{shadow:false,round:false});
+  box(brand,4.20,1.11,.12,0,0,.107,0x9e8469,{shadow:true,round:false});
+  box(brand,4.13,1.04,.05,0,0,.186,0xd4c0a5,{shadow:true,round:false});
+  const logoScale=3.82/LOGO_WIDTH;
+  for(const region of PAMASAHE_LOGO){
+    const makeRing=(points,ShapeType)=>{const path=new ShapeType();points.forEach(([x,y],i)=>{const px=(x-LOGO_WIDTH/2)*logoScale,py=(LOGO_HEIGHT/2-y)*logoScale;i?path.lineTo(px,py):path.moveTo(px,py);});path.closePath();return path;};
+    const shape=makeRing(region.rings[0],THREE.Shape);for(const hole of region.rings.slice(1))shape.holes.push(makeRing(hole,THREE.Path));
+    const g=new THREE.ExtrudeGeometry(shape,{depth:.067,bevelEnabled:true,bevelSize:.008,bevelThickness:.008,bevelSegments:1,curveSegments:1,steps:1});
+    const color=Number.parseInt(region.color.slice(1),16),m=new THREE.Mesh(g,mat(color));m.position.z=.224;m.castShadow=true;m.receiveShadow=true;brand.add(m);
+  }
+  accent(brand,0,.84,.16,2.9,3.8,2.9);
   plaque('MEETING ROOM','COLLABORATION',3.9,1.45,-10.98,4.7,5.05,Math.PI/2);
   // Clock face and hands.
   const clock=group(room,-10.98,4.63,-5.5);clock.rotation.z=-Math.PI/2;
@@ -625,9 +639,9 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
       const lightField=createOfficeLightField(sceneData);
       let hostW=1,hostH=1;const resize=()=>{let w=Math.max(el.clientWidth,1),h=Math.max(el.clientHeight,1);hostW=w;hostH=h;let aspect=w/h;let vertical= Math.max(23.3,32.4/aspect);camera.left=-vertical*aspect/2;camera.right=vertical*aspect/2;camera.top=vertical/2;camera.bottom=-vertical/2;camera.updateProjectionMatrix();renderer.setSize(w,h,false);};
       observer=new ResizeObserver(resize);observer.observe(el);resize();
-      const pointer=new THREE.Vector2(),ray=new THREE.Raycaster();ray.layers.enable(1);let manualFridge=false,manualTrash=false;const visitorState={};const floorPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-.16);
+      const pointer=new THREE.Vector2(),ray=new THREE.Raycaster();ray.layers.enable(1);let manualFridge=false,manualTrash=false;const visitorState={};
       const onDown=e=>{down=[e.clientX,e.clientY]};
-      const onUp=e=>{if(!down||Math.hypot(down[0]-e.clientX,down[1]-e.clientY)>5)return;const rect=renderer.domElement.getBoundingClientRect();pointer.x=(e.clientX-rect.left)/rect.width*2-1;pointer.y=-(e.clientY-rect.top)/rect.height*2+1;ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(sceneData.people.map(p=>p.g),true).find(h=>h.object.userData.agent_id);if(hit){if(latest.current.visitorMode){visitorState.request={kind:"greet",index:TEAM.findIndex(a=>a.agent_id===hit.object.userData.agent_id)};}else latest.current.onSelect(hit.object.userData.agent_id);return;}if(latest.current.visitorMode){const fixture=ray.intersectObjects(Object.values(sceneData.visitorFixtures),true).find(h=>h.object.userData.visitorFixture);if(fixture){visitorState.request={kind:"fixture",fixture:fixture.object.userData.visitorFixture};return;}}if(ray.intersectObject(sceneData.fridge,true).length){manualFridge=!manualFridge;return;}if(ray.intersectObject(sceneData.trash,true).length){manualTrash=!manualTrash;return;}if(latest.current.visitorMode){const point=ray.ray.intersectPlane(floorPlane,new THREE.Vector3());if(point)visitorState.request={kind:"point",point:[point.x,point.z]};}};
+      const onUp=e=>{if(!down||Math.hypot(down[0]-e.clientX,down[1]-e.clientY)>5)return;const rect=renderer.domElement.getBoundingClientRect();pointer.x=(e.clientX-rect.left)/rect.width*2-1;pointer.y=-(e.clientY-rect.top)/rect.height*2+1;ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(sceneData.people.map(p=>p.g),true).find(h=>h.object.userData.agent_id);if(hit){if(latest.current.visitorMode){visitorState.request={kind:"greet",index:TEAM.findIndex(a=>a.agent_id===hit.object.userData.agent_id)};}else latest.current.onSelect(hit.object.userData.agent_id);return;}if(latest.current.visitorMode){const fixture=ray.intersectObjects(Object.values(sceneData.visitorFixtures),true).find(h=>h.object.userData.visitorFixture);if(fixture){visitorState.request={kind:"fixture",fixture:fixture.object.userData.visitorFixture};return;}}if(ray.intersectObject(sceneData.fridge,true).length){manualFridge=!manualFridge;return;}if(ray.intersectObject(sceneData.trash,true).length){manualTrash=!manualTrash;return;}};
       const onContextLost=e=>{e.preventDefault();disposed=true;cancelAnimationFrame(frame);setFailed(true);};
       renderer.domElement.addEventListener('webglcontextlost',onContextLost);
       renderer.domElement.addEventListener('pointerdown',onDown);renderer.domElement.addEventListener('pointerup',onUp);
