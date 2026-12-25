@@ -279,7 +279,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
     let renderer,controls,scene,camera,disposed=false,frame=0,observer,down;
     let sceneData,ambient,sun,fill;
     try{
-      scene=new THREE.Scene();scene.background=new THREE.Color(0xbacdc9);scene.fog=new THREE.Fog(0xbacdc9,55,110);
+      scene=new THREE.Scene();scene.background=new THREE.Color(0xf7faf8);scene.fog=new THREE.Fog(0xf7faf8,55,110);
       const cameraPosition=new THREE.Vector3(27,29,31);
       camera=new THREE.OrthographicCamera(-15,15,12,-12,.1,150);
       renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
@@ -305,7 +305,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         if(disposed)return;frame=requestAnimationFrame(draw);const t=ms*.001;const dt=lastFrame.t?Math.min(.06,t-lastFrame.t):.016;lastFrame.t=t;
         const {agents,connection,selected,dark}=latest.current;
         const live=connection==='live';
-        const dayTint=new THREE.Color(dark?0x69868b:0xbacdc9);
+        const dayTint=new THREE.Color(dark?0x69868b:0xf7faf8);
         scene.background.lerp(dayTint,.075);scene.fog.color.copy(scene.background);
         ambient.intensity=THREE.MathUtils.lerp(ambient.intensity,dark?1.0:2.25,.075);
         sun.intensity=THREE.MathUtils.lerp(sun.intensity,dark?.8:3.0,.075);

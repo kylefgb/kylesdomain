@@ -71,3 +71,23 @@
 .fallback-person.available .fallback-person-body{animation:none}
 
 .scene-wrap:has(.fallback-office){background:#c8d9d1}.fallback-office{background:linear-gradient(130deg,#e5eeea,#b1c5bd)}.fallback-office.dark{background:linear-gradient(130deg,#314744,#697d72)}
+/* Immersive single-canvas office: no dashboard chrome by default. */
+html,body{height:100%;margin:0;overflow:hidden;background:#f7faf8}
+.immersive-office{width:100%;height:100dvh;position:relative;overflow:hidden;background:#f7faf8}
+.immersive-office.night{background:#314744}
+.immersive-scene{position:absolute!important;inset:0;min-height:0!important;height:100%;width:100%;border:0!important;background:transparent!important}
+.immersive-office .scene-container{inset:0}
+.immersive-office .fallback-office{background:#f7faf8}
+.immersive-office .fallback-office.dark{background:#314744}
+.immersive-office .fallback-badge{display:none}
+.immersive-office .scene-notice{top:12px;left:12px}
+.office-menu-button{position:absolute;bottom:max(15px,env(safe-area-inset-bottom));right:max(15px,env(safe-area-inset-right));z-index:10;display:flex;align-items:center;gap:8px;background:#f8faf7d9;backdrop-filter:blur(12px);border:1px solid #b5c6be;border-radius:24px;padding:8px 12px;font-size:11px;font-weight:650;color:#2f4f47;box-shadow:0 3px 15px #274b3f12}
+.office-menu-button:hover{background:#fff}.office-menu-button .office-menu-count{font-size:10px;color:#75877d;padding-left:6px;border-left:1px solid #ced9d2}.office-menu-button span:last-child{font-size:19px;line-height:10px}
+.office-flyout{position:absolute;z-index:10;right:15px;bottom:62px;max-height:calc(100dvh - 82px);width:min(315px,calc(100vw - 30px));overflow:auto;border-radius:15px;background:#293e3af5;color:#f7f4ed;padding:14px;box-shadow:0 8px 30px #243d3850;border:1px solid #57736a;backdrop-filter:blur(12px)}
+.office-flyout-title{display:flex;justify-content:space-between;align-items:center;font-size:16px;padding:2px 0 8px}.office-flyout-title button{border-radius:7px;background:#405d52;color:#eaf1e9;padding:3px 10px;font-size:19px}
+.office-status-summary{font-size:11px;color:#c0d5c9;display:flex;align-items:center;gap:7px;margin-bottom:8px}
+.office-flyout .staff-list{grid-template-columns:1fr;gap:2px}.office-flyout .staff-row{height:44px}.office-flyout .detail{margin-bottom:8px}
+.office-view-controls{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:8px 0;font-size:12px;color:#cfdfd3}.office-view-controls select{border:1px solid #759387;border-radius:6px;background:#f4faf3;color:#2b4b40;padding:5px 7px}
+.office-flyout .zoom-controls{display:flex;justify-content:space-between;gap:3px}.office-flyout .zoom-controls button{min-width:0;flex:1;padding:4px;font-size:17px;min-height:36px}
+.office-flyout-note{font-size:10px;color:#a9c0b2;line-height:1.5;padding-top:10px}
+@media(max-width:600px){.office-menu-button{bottom:12px;right:12px}.office-flyout{right:12px;bottom:57px;max-height:calc(100dvh - 74px)}}
