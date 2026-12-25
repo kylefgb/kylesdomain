@@ -5,6 +5,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {TEAM,STATUS,isBusy,isAvailable,breakMotion,socialVisit,horseVisit,horseRoam,horseVisitorHold,releaseHorseVisitor,MEETING_SPOTS,DESK_STYLES,DESK_POSITIONS,BREAK_SPOTS,HOME_SEATS,navigate,breakActivity,PARTITION_X,GLASS_SECTIONS,MEETING_TABLE,MEETING_CHAIRS,manilaClock,idleDeskMotion,teamMeeting,GAME_SEATS,TV_POSITION,TRASH_SPOT,agentBreak,isSofaSeat,monitorYaw,navigationPeers,NAP_SPOT,VISITOR_SPAWN,visitorTick,consumeVisitorHeld,deskMonitorPower,loungeVisit,markTVActivity,TABLE_DROP,COFFEE_TABLE_DROP,HORSE_CENTER,HORSE_PET_SPOT,HORSE_PET_TARGET} from './team';
+import {createWhiteRoom} from './whiteRoom';
 import OfficeFallback from './OfficeFallback';
 import {PAMASAHE_LOGO,LOGO_WIDTH,LOGO_HEIGHT} from './pamasaheLogo';
 import {createCityPortal} from './cityPortal';
@@ -246,6 +247,7 @@ function buildOffice(scene){
   // Wall feature label via a generated CanvasTexture (original lettering).
   function plaque(str,small,w,h,x,y,z,orient){
     const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=512;let ctx=canvas.getContext('2d');ctx.fillStyle='#e8eeeb';ctx.fillRect(0,0,1024,512);ctx.fillStyle='#355548';ctx.font='bold 103px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(str,512,205);ctx.font='bold 36px sans-serif';ctx.letterSpacing='8px';ctx.fillStyle='#65878b';ctx.fillText(small,512,320);const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tex}));m.position.set(x,y,z);m.rotation.y=orient;room.add(m);}
+  plaque('WHITE ROOM','VISITOR ONLY',1.57,.38,-10.68,3.98,-5.55,Math.PI/2);
   // A warm slatted feature wall, shallow mounted plaque and raised exact brand shapes.
   const brand=group(room,-10.99,4.66,-1.75);brand.rotation.y=Math.PI/2;brand.name='Pamasahe dimensional wall sign';
   box(brand,4.46,1.68,.06,0,0,.015,0x8c6549,{shadow:false,round:false});
@@ -834,7 +836,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
   const host=useRef(null),tags=useRef({}),world=useRef(null),visitorTag=useRef(null);
   const latest=useRef({agents,connection,selected,onSelect,dark,meeting,visitorMode,visitorCommand,visitorHeld});
   latest.current={agents,connection,selected,onSelect,dark,meeting,visitorMode,visitorCommand,visitorHeld};
-  const [failed,setFailed]=useState(false);
+  const [failed,setFailed]=useState(false),[location,setLocation]=useState('office');
   useEffect(()=>{
     const el=host.current;if(!el)return;
     let renderer,controls,scene,camera,disposed=false,frame=0,observer,down;
@@ -844,7 +846,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
       const cameraPosition=new THREE.Vector3(27,29,31);
       camera=new THREE.OrthographicCamera(-15,15,12,-12,.1,150);
       renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
-      const maxDpr=Math.min(window.devicePixelRatio||1,1.35);let renderDpr=maxDpr;renderer.setPixelRatio(renderDpr);renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;el.prepend(renderer.domElement);
+      const maxDpr=Math.max(1,Math.min(window.devicePixelRatio||1,1.55)),minDpr=Math.min(maxDpr,window.devicePixelRatio>1?1.25:1);let renderDpr=maxDpr;renderer.setPixelRatio(renderDpr);renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;el.prepend(renderer.domElement);
       camera.position.copy(cameraPosition);camera.lookAt(0,1.5,0);
       controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1.7,0);controls.enableDamping=true;controls.dampingFactor=.065;controls.minZoom=.64;controls.maxZoom=2.1;controls.minPolarAngle=.38;controls.maxPolarAngle=1.20;controls.minAzimuthAngle=-Infinity;controls.maxAzimuthAngle=Infinity;controls.enablePan=true;controls.screenSpacePanning=true;controls.update();
       ambient=new THREE.HemisphereLight(0xffd6a1,0xaa947a,1.4);scene.add(ambient);
@@ -852,16 +854,16 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
       fill=new THREE.DirectionalLight(0xc5dfeb,.65);fill.position.set(14,8,-5);scene.add(fill);
       sceneData=buildOffice(scene);
       camera.layers.enable(1);ambient.layers.enable(1);sun.layers.enable(1);fill.layers.enable(1);
-      const lightField=createOfficeLightField(sceneData);
+      const lightField=createOfficeLightField(sceneData);let whiteRoom=null,officeView=null,inWhite=false;
       let hostW=1,hostH=1;const resize=()=>{let w=Math.max(el.clientWidth,1),h=Math.max(el.clientHeight,1);hostW=w;hostH=h;let aspect=w/h;let vertical= Math.max(23.3,32.4/aspect);camera.left=-vertical*aspect/2;camera.right=vertical*aspect/2;camera.top=vertical/2;camera.bottom=-vertical/2;camera.updateProjectionMatrix();renderer.setSize(w,h,false);};
       observer=new ResizeObserver(resize);observer.observe(el);resize();
       const pointer=new THREE.Vector2(),ray=new THREE.Raycaster();ray.layers.enable(1);let manualFridge=false,manualTrash=false;const visitorState={};
       const onDown=e=>{down=[e.clientX,e.clientY]};
-      const onUp=e=>{if(!down||Math.hypot(down[0]-e.clientX,down[1]-e.clientY)>5)return;const rect=renderer.domElement.getBoundingClientRect();pointer.x=(e.clientX-rect.left)/rect.width*2-1;pointer.y=-(e.clientY-rect.top)/rect.height*2+1;ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(sceneData.people.map(p=>p.g),true).find(h=>h.object.userData.agent_id);if(hit){if(latest.current.visitorMode){visitorState.request={kind:"greet",index:TEAM.findIndex(a=>a.agent_id===hit.object.userData.agent_id)};}else latest.current.onSelect(hit.object.userData.agent_id);return;}if(latest.current.visitorMode){const fixture=ray.intersectObjects(Object.values(sceneData.visitorFixtures),true).find(h=>h.object.userData.visitorFixture);if(fixture){visitorState.request={kind:"fixture",fixture:fixture.object.userData.visitorFixture};return;}}if(ray.intersectObject(sceneData.fridge,true).length){manualFridge=!manualFridge;return;}if(ray.intersectObject(sceneData.trash,true).length){manualTrash=!manualTrash;return;}};
+      const onUp=e=>{if(inWhite)return;if(!down||Math.hypot(down[0]-e.clientX,down[1]-e.clientY)>5)return;const rect=renderer.domElement.getBoundingClientRect();pointer.x=(e.clientX-rect.left)/rect.width*2-1;pointer.y=-(e.clientY-rect.top)/rect.height*2+1;ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(sceneData.people.map(p=>p.g),true).find(h=>h.object.userData.agent_id);if(hit){if(latest.current.visitorMode){visitorState.request={kind:"greet",index:TEAM.findIndex(a=>a.agent_id===hit.object.userData.agent_id)};}else latest.current.onSelect(hit.object.userData.agent_id);return;}if(latest.current.visitorMode){const fixture=ray.intersectObjects(Object.values(sceneData.visitorFixtures),true).find(h=>h.object.userData.visitorFixture);if(fixture){visitorState.request={kind:"fixture",fixture:fixture.object.userData.visitorFixture};return;}}if(ray.intersectObject(sceneData.fridge,true).length){manualFridge=!manualFridge;return;}if(ray.intersectObject(sceneData.trash,true).length){manualTrash=!manualTrash;return;}};
       const onContextLost=e=>{e.preventDefault();disposed=true;cancelAnimationFrame(frame);setFailed(true);};
       renderer.domElement.addEventListener('webglcontextlost',onContextLost);
       renderer.domElement.addEventListener('pointerdown',onDown);renderer.domElement.addEventListener('pointerup',onUp);
-      world.current={camera,controls,reset:()=>{camera.position.copy(cameraPosition);camera.zoom=1;controls.target.set(0,1.7,0);camera.updateProjectionMatrix();controls.update();},renderer};
+      world.current={camera,controls,reset:()=>{camera.position.copy(inWhite?new THREE.Vector3(18,19,22):cameraPosition);camera.zoom=inWhite?1.36:1;controls.target.set(0,1.7,0);camera.updateProjectionMatrix();controls.update();},renderer};
       // Cache a full-depth static room pass on slow devices. Dynamic avatars,
       // props, screens and glass are still rendered each frame over its real depth.
       const cachedRenderSupported=renderer.extensions.has('EXT_color_buffer_float');
@@ -929,14 +931,51 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
       // Expose only non-sensitive diagnostic metrics for deterministic browser QA.
       renderer.domElement.dataset.actorShadows='continuous';
       function setPerformanceMode(value){if(performanceMode===value)return;performanceMode=value;lastPerformanceSwitch=performance.now()/1000;renderer.domElement.dataset.quality=value?'performance':'quality';}
-      renderer.domElement.dataset.quality='quality';renderer.domElement.dataset.staticDrawsSaved=String(sceneData.staticSaved||0);renderer.domElement.dataset.glassPanes=String(sceneData.glassPanes);renderer.domElement.dataset.glassDrawCalls='1';renderer.domElement.dataset.reflectionMode='matte';
+      renderer.domElement.dataset.quality='quality';renderer.domElement.dataset.staticDrawsSaved=String(sceneData.staticSaved||0);renderer.domElement.dataset.glassPanes=String(sceneData.glassPanes);renderer.domElement.dataset.glassDrawCalls='1';renderer.domElement.dataset.reflectionMode='matte';renderer.domElement.dataset.visitorLocation='office';renderer.domElement.dataset.minDpr=minDpr.toFixed(2);
       const colorDay=new THREE.Color(0xe2c8a6),colorNight=new THREE.Color(0x162831),sunDay=new THREE.Color(0xffc783),sunNight=new THREE.Color(0x8aa8cc),ambDay=new THREE.Color(0xffd6a1),ambNight=new THREE.Color(0x7595b4);
       const footScratch=new THREE.Vector3(),destination=new THREE.Vector3(),elbowScratch=new THREE.Vector3(),segmentScratch=new THREE.Vector3(),axisY=new THREE.Vector3(0,1,0),inverseBody=new THREE.Matrix4();let clockSecond=-1,boardMinute=-1,boardAgents=null,boardConnection='',boardStamp='';
       const putLabel=(label,point)=>{const transform=`translate3d(${((point.x*.5+.5)*hostW).toFixed(1)}px,${((-point.y*.5+.5)*hostH).toFixed(1)}px,0) translate(-50%,-50%)`;if(label.style.transform!==transform)label.style.transform=transform;const visible=point.z<1&&Math.abs(point.x)<1.1&&Math.abs(point.y)<1.1?'visible':'hidden';if(label.style.visibility!==visible)label.style.visibility=visible;};
       const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+      // Transfer only the visitor object into a separate scene. The office's
+      // employee objects, navigation and reported statuses stay untouched.
+      const direction=kind=>{const vec=new THREE.Vector3();if(kind==='left'||kind==='right')vec.setFromMatrixColumn(camera.matrix,0).multiplyScalar(kind==='left'?-1:1);else camera.getWorldDirection(vec).multiplyScalar(kind==='down'?-1:1);vec.y=0;vec.normalize();return [vec.x,vec.z];};
+      function switchRoom(enter){
+        if(enter===inWhite)return;
+        inWhite=enter;const vp=sceneData.visitor;
+        if(enter){whiteRoom??=createWhiteRoom();officeView={position:camera.position.clone(),target:controls.target.clone(),zoom:camera.zoom};whiteRoom.root.add(vp.g);camera.position.set(18,19,22);controls.target.set(0,1.6,0);camera.zoom=1.36;for(const tag of Object.values(tags.current))if(tag)tag.style.visibility='hidden';}
+        else{sceneData.room.add(vp.g);if(officeView){camera.position.copy(officeView.position);controls.target.copy(officeView.target);camera.zoom=officeView.zoom;}else{camera.position.copy(cameraPosition);controls.target.set(0,1.7,0);camera.zoom=1;}}
+        camera.updateProjectionMatrix();controls.update();camera.updateMatrixWorld();cacheValid=false;renderer.shadowMap.needsUpdate=true;
+        renderer.domElement.dataset.visitorLocation=enter?'white':'office';setLocation(enter?'white':'office');
+      }
+      function poseVisitor(visitorNav,t,blend){
+        const vp=sceneData.visitor;vp.g.visible=!!visitorNav;
+        if(visitorNav){vp.g.position.set(visitorNav.position[0],.16,visitorNav.position[1]);const angle=((visitorNav.face-vp.g.rotation.y+Math.PI*3)%(2*Math.PI))-Math.PI;vp.g.rotation.y+=angle*blend;
+          const stride=reduced.matches?0:visitorNav.gait,sit=visitorNav.seatAmount||0,petVisitor=visitorNav.action==='horse';
+          const floorHeight=-.29+(visitorNav.moving?Math.abs(Math.sin(stride))*.028:0);vp.body.position.y=THREE.MathUtils.lerp(floorHeight,visitorNav.sofaSeat?-.055:-.26,sit);vp.body.rotation.x=petVisitor?.065:0;
+          const wave=visitorNav.wave?Math.max(0,Math.min(1,(visitorNav.waveTime||0)/.22,(2.8-(visitorNav.waveTime||0))/.3)):0;
+          vp.arms.forEach(({arm,fore},j)=>{arm.rotation.x=visitorNav.moving?Math.sin(stride+j*Math.PI)*.54:j===1&&wave?-.12:.65*sit;arm.rotation.z=j===1?wave*2.12:0;fore.rotation.x=.5*sit;fore.rotation.z=j===1?wave*(.65+(reduced.matches?0:Math.sin((visitorNav.waveTime||0)*11)*.43)):0;});
+          const action=visitorNav.action,drinking=action==='coffee'||action==='water',watering=action?.startsWith('plant');
+          vp.mug.visible=drinking;vp.snack.visible=action==='fridge';vp.paper.visible=action==='trash';vp.can.visible=!!watering;vp.book.visible=action==='books';
+          if(action){const sip=.5+.5*Math.sin(t*2.6);vp.arms.forEach(({arm,fore},j)=>{if(drinking||action==='fridge'){arm.rotation.x=j===1?.75+.45*sip:.20;fore.rotation.x=j===1?.50+.85*sip:.20;}else if(action==='books'){arm.rotation.x=.85;fore.rotation.x=.65;}else if(action==='trash'||watering){arm.rotation.x=j===1?.82+.25*Math.sin(t*2):.15;fore.rotation.x=.55;}else if(action==='horse'){arm.rotation.x=j===1?.83+.12*Math.sin(t*5):.12;fore.rotation.x=j===1?.45:.12;}});}
+          vp.legs.forEach(({leg,shin},j)=>{const step=Math.sin(stride+j*Math.PI);leg.rotation.x=visitorNav.moving?step*.60:1.44*sit;shin.rotation.x=visitorNav.moving?-Math.max(0,-step)*.8:-1.44*sit;});
+          let low=Infinity;for(const {shin} of vp.legs){const foot=shin.localToWorld(footScratch.set(0,-.44,-.09));low=Math.min(low,foot.y);}if(sit===0)vp.body.position.y+=THREE.MathUtils.clamp(.163-low,-.16,.16);
+          vp.g.updateWorldMatrix(true,false);if(visitorTag.current){v.set(0,2.39,0).applyMatrix4(vp.g.matrixWorld).project(camera);putLabel(visitorTag.current,v);const caption=visitorNav.wave?'Visitor · Waving to '+visitorNav.waveName:visitorNav.actionLabel?'Visitor · '+visitorNav.actionLabel:'Visitor';if(visitorTag.current.textContent!==caption)visitorTag.current.textContent=caption;}
+        }else if(visitorTag.current)visitorTag.current.style.visibility='hidden';
+        if(visitorNav)renderer.domElement.dataset.visitorPosition=visitorNav.position.map(n=>n.toFixed(3)).join(',');
+        renderer.domElement.dataset.visitorMoving=String(!!visitorNav?.moving);
+      }
+      function renderWhite(nav){
+        lightField.update(false);whiteRoom.update(camera,nav?.position);renderer.autoClear=true;camera.layers.set(0);renderer.render(whiteRoom.scene,camera);camera.layers.enable(1);
+      }
       function draw(ms){
         if(disposed)return;frame=requestAnimationFrame(draw);if(document.hidden){lastFrame.t=0;return;}const t=ms*.001;const elapsed=lastFrame.t?Math.max(0,t-lastFrame.t):.016;const dt=Math.min(.06,elapsed),visitorDt=Math.min(.20,elapsed);lastFrame.t=t;
         const {agents,connection,selected,dark,meeting,visitorMode,visitorCommand,visitorHeld}=latest.current;
+        if(inWhite){
+          controls.update();camera.updateMatrixWorld();
+          const nav=visitorTick(visitorState,visitorMode,visitorCommand,t,visitorDt,[],false,direction,consumeVisitorHeld(visitorHeld?.current,visitorDt));
+          if(nav?.location==='white'){poseVisitor(nav,t,1-Math.exp(-dt*6));renderWhite(nav);return;}
+          switchRoom(false);sceneData.visitor.g.visible=!!nav;return;
+        }
         const live=connection==='live';
         const dayTint=dark?colorNight:colorDay;
         scene.background.copy(dayTint);scene.fog.color.copy(scene.background);
@@ -979,21 +1018,9 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         const visits=loungeVisit(t,idleFlags,positions,breaks,loungeState,horseVisits,{meeting:!!meetingMap,gameActive:[...baseVisits.values()].some(p=>p.game&&!p.returning),visitorWatching:visitorState.active&&visitorState.action==='tv',visitorSeat:visitorState.active?visitorState.seat:null,visitorPosition:visitorState.active?visitorState.nav?.position:null});
         const reservedSeats=[...visits.values()].flatMap(p=>p.spot&&!p.returning?[p.spot]:[]);
         if(availableFlags[0]&&!visits.has(0)){const ph=agentBreak(t-breaks.get(0),0,agents.find(a=>a.agent_id==='jonatan')?.status);if((ph.moving||ph.interacting)&&!ph.returning&&breakActivity(0,ph).kind==='lounge')reservedSeats.push(BREAK_SPOTS[0]);}
-        const direction=kind=>{const vec=new THREE.Vector3();if(kind==='left'||kind==='right')vec.setFromMatrixColumn(camera.matrix,0).multiplyScalar(kind==='left'?-1:1);else camera.getWorldDirection(vec).multiplyScalar(kind==='down'?-1:1);vec.y=0;vec.normalize();return [vec.x,vec.z];};
         const visitorNav=visitorTick(visitorState,visitorMode,visitorCommand,t,visitorDt,positions,false,direction,consumeVisitorHeld(visitorHeld?.current,visitorDt),{meeting:!!meetingMap,reserved:reservedSeats});
-        const vp=sceneData.visitor;vp.g.visible=!!visitorNav;
-        if(visitorNav){vp.g.position.set(visitorNav.position[0],.16,visitorNav.position[1]);const angle=((visitorNav.face-vp.g.rotation.y+Math.PI*3)%(2*Math.PI))-Math.PI;vp.g.rotation.y+=angle*blend;
-          const stride=reduced.matches?0:visitorNav.gait,sit=visitorNav.seatAmount||0,petVisitor=visitorNav.action==='horse';
-          const floorHeight=-.29+(visitorNav.moving?Math.abs(Math.sin(stride))*.028:0);vp.body.position.y=THREE.MathUtils.lerp(floorHeight,visitorNav.sofaSeat?-.055:-.26,sit);vp.body.rotation.x=petVisitor?.065:0;
-          const wave=visitorNav.wave?Math.max(0,Math.min(1,(visitorNav.waveTime||0)/.22,(2.8-(visitorNav.waveTime||0))/.3)):0;
-          vp.arms.forEach(({arm,fore},j)=>{arm.rotation.x=visitorNav.moving?Math.sin(stride+j*Math.PI)*.54:j===1&&wave?-.12:.65*sit;arm.rotation.z=j===1?wave*2.12:0;fore.rotation.x=.5*sit;fore.rotation.z=j===1?wave*(.65+(reduced.matches?0:Math.sin((visitorNav.waveTime||0)*11)*.43)):0;});
-          const action=visitorNav.action,drinking=action==='coffee'||action==='water',watering=action?.startsWith('plant');
-          vp.mug.visible=drinking;vp.snack.visible=action==='fridge';vp.paper.visible=action==='trash';vp.can.visible=!!watering;vp.book.visible=action==='books';
-          if(action){const sip=.5+.5*Math.sin(t*2.6);vp.arms.forEach(({arm,fore},j)=>{if(drinking||action==='fridge'){arm.rotation.x=j===1?.75+.45*sip:.20;fore.rotation.x=j===1?.50+.85*sip:.20;}else if(action==='books'){arm.rotation.x=.85;fore.rotation.x=.65;}else if(action==='trash'||watering){arm.rotation.x=j===1?.82+.25*Math.sin(t*2):.15;fore.rotation.x=.55;}else if(action==='horse'){arm.rotation.x=j===1?.83+.12*Math.sin(t*5):.12;fore.rotation.x=j===1?.45:.12;}});}
-          vp.legs.forEach(({leg,shin},j)=>{const step=Math.sin(stride+j*Math.PI);leg.rotation.x=visitorNav.moving?step*.60:1.44*sit;shin.rotation.x=visitorNav.moving?-Math.max(0,-step)*.8:-1.44*sit;});
-          let low=Infinity;for(const {shin} of vp.legs){const foot=shin.localToWorld(footScratch.set(0,-.44,-.09));low=Math.min(low,foot.y);}if(sit===0)vp.body.position.y+=THREE.MathUtils.clamp(.163-low,-.16,.16);
-          vp.g.updateWorldMatrix(true,false);if(visitorTag.current){v.set(0,2.39,0).applyMatrix4(vp.g.matrixWorld).project(camera);putLabel(visitorTag.current,v);const caption=visitorNav.wave?'Visitor · Waving to '+visitorNav.waveName:visitorNav.actionLabel?'Visitor · '+visitorNav.actionLabel:'Visitor';if(visitorTag.current.textContent!==caption)visitorTag.current.textContent=caption;}
-        }else if(visitorTag.current)visitorTag.current.style.visibility='hidden';
+        if(visitorNav?.location==='white'){switchRoom(true);poseVisitor(visitorNav,t,blend);renderWhite(visitorNav);return;}
+        poseVisitor(visitorNav,t,blend);
         let horsePetting=visitorNav?.action==='horse';
         let autoFridge=visitorNav?.action==='fridge',autoTrash=visitorNav?.action==='trash',coffeeActive=visitorNav?.action==='coffee',waterActive=visitorNav?.action==='water',gameMode=visitorNav?.action==='tv'?'Rally':null,gameElapsed=visitorNav?.action==='tv'?visitorNav.actionTime:0;
         for(let i=0;i<sceneData.people.length;i++){
@@ -1130,11 +1157,11 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         const lightChanged=lightField.update(dark);
         if(lightChanged||!renderer.domElement.dataset.bakedStaticLights){const stats=lightField.stats();Object.assign(renderer.domElement.dataset,{lighting:'baked-volume',bakedStaticLights:String(stats.staticSources),bakedSwitchableLights:String(stats.switchableSources),bakedLightCells:String(stats.bakedCells),bakedLightMs:stats.bakeMs.toFixed(2),lightmapCompositions:String(stats.compositions),lightmapComposeMs:stats.composeMs.toFixed(2)});}
         renderCached(dark,lightChanged,performanceMode,cut);
-        if(elapsed>0&&elapsed<4){frameSum+=elapsed;frameCount++;}if(t-perfAt>2&&frameCount>2){const ms=1000*frameSum/frameCount;renderer.domElement.dataset.frameMs=ms.toFixed(1);renderer.domElement.dataset.renderCalls=String(renderer.info.render.calls);renderer.domElement.dataset.triangles=String(renderer.info.render.triangles);renderer.domElement.dataset.renderDpr=renderDpr.toFixed(2);if(ms>60){setPerformanceMode(true);fastFrames=0;if(renderDpr>.60){renderDpr=Math.max(.60,renderDpr*.90);renderer.setPixelRatio(renderDpr);}}else if(ms<32){fastFrames++;if(renderDpr<maxDpr&&fastFrames>=6){renderDpr=Math.min(maxDpr,renderDpr*1.08);renderer.setPixelRatio(renderDpr);fastFrames=0;}else if(renderDpr>=maxDpr&&fastFrames>=6&&performanceMode&&t-lastPerformanceSwitch>=45){setPerformanceMode(false);fastFrames=0;}else if(renderDpr>=maxDpr&&!performanceMode){fastFrames=0;}}else fastFrames=0;perfAt=t;frameSum=0;frameCount=0;}
+        if(elapsed>0&&elapsed<4){frameSum+=elapsed;frameCount++;}if(t-perfAt>2&&frameCount>2){const ms=1000*frameSum/frameCount;renderer.domElement.dataset.frameMs=ms.toFixed(1);renderer.domElement.dataset.renderCalls=String(renderer.info.render.calls);renderer.domElement.dataset.triangles=String(renderer.info.render.triangles);renderer.domElement.dataset.renderDpr=renderDpr.toFixed(2);if(ms>60){setPerformanceMode(true);fastFrames=0;if(renderDpr>minDpr){renderDpr=Math.max(minDpr,renderDpr*.90);renderer.setPixelRatio(renderDpr);}}else if(ms<32){fastFrames++;if(renderDpr<maxDpr&&fastFrames>=6){renderDpr=Math.min(maxDpr,renderDpr*1.08);renderer.setPixelRatio(renderDpr);fastFrames=0;}else if(renderDpr>=maxDpr&&fastFrames>=6&&performanceMode&&t-lastPerformanceSwitch>=45){setPerformanceMode(false);fastFrames=0;}else if(renderDpr>=maxDpr&&!performanceMode){fastFrames=0;}}else fastFrames=0;perfAt=t;frameSum=0;frameCount=0;}
 
       }
       frame=requestAnimationFrame(draw);
-      return ()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();renderer.domElement.removeEventListener('webglcontextlost',onContextLost);renderer.domElement.removeEventListener('pointerdown',onDown);renderer.domElement.removeEventListener('pointerup',onUp);controls.dispose();scene.traverse(o=>{if(o.isMesh){o.geometry?.dispose();if(o.material?.map&&o.material.map!==sceneData?.cityPortal?.texture)o.material.map.dispose();o.material?.dispose();}});sceneData?.cityPortal?.dispose();sceneData?.surfaceAtlas?.dispose();sceneData?.wallStrings?.forEach(o=>o.geometry.dispose());sceneData?.treeGlow?.geometry.dispose();sceneData?.treeGlow?.material.dispose();lightField.dispose();cacheTarget.dispose();copyGeo.dispose();copyMat.dispose();renderer.dispose();renderer.domElement.remove();world.current=null;};
+      return ()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();renderer.domElement.removeEventListener('webglcontextlost',onContextLost);renderer.domElement.removeEventListener('pointerdown',onDown);renderer.domElement.removeEventListener('pointerup',onUp);controls.dispose();if(whiteRoom){sceneData.room.add(sceneData.visitor.g);whiteRoom.dispose();}scene.traverse(o=>{if(o.isMesh){o.geometry?.dispose();if(o.material?.map&&o.material.map!==sceneData?.cityPortal?.texture)o.material.map.dispose();o.material?.dispose();}});sceneData?.cityPortal?.dispose();sceneData?.surfaceAtlas?.dispose();sceneData?.wallStrings?.forEach(o=>o.geometry.dispose());sceneData?.treeGlow?.geometry.dispose();sceneData?.treeGlow?.material.dispose();lightField.dispose();cacheTarget.dispose();copyGeo.dispose();copyMat.dispose();renderer.dispose();renderer.domElement.remove();world.current=null;};
     }catch(e){console.error('Office renderer:',e);setFailed(true);renderer?.dispose();renderer?.domElement.remove();return ()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();controls?.dispose();};}
   },[]);
   useEffect(()=>{
@@ -1147,7 +1174,8 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
   },[command]);
   const live=connection==='live';
   if(failed)return <OfficeFallback {...{agents,connection,selected,onSelect,dark,command,meeting,visitorMode,visitorCommand,visitorHeld}}/>;
-  return <div ref={host} className="scene-container" role="img" aria-label="An isometric 3D office showing six AI teammate avatars and their reported statuses">
+  return <div ref={host} className="scene-container" data-visitor-location={location} role="img" aria-label="An isometric 3D office showing six AI teammate avatars and their reported statuses">
+    {location==='white'&&<div className="white-room-caption"><b>THE WHITE ROOM</b><span>Walk through the return door to go back.</span></div>}
     {<div className="scene-labels">
       {visitorMode&&<div ref={visitorTag} className="scene-tag visitor-tag" style={{visibility:"hidden"}}>Visitor</div>}
       {agents.map(a=>{const s=live?a.status:'offline';const busy=isBusy(s);return <div key={a.agent_id} ref={e=>{tags.current[a.agent_id]=e}} className={`scene-tag ${busy?'busy':s==='offline'?'offline':''} ${selected===a.agent_id?'selected':''}`} style={{'--status':STATUS[s]?.color,visibility:'hidden'}}><span className="scene-speech" hidden/>{busy&&<i/>}{a.display_name} · {live?STATUS[s].label:'Unknown'}</div>})}

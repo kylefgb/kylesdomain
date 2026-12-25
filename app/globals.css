@@ -186,3 +186,9 @@ html,body{height:100%;margin:0;overflow:hidden;background:#f7faf8}
 @keyframes christmas-twinkle{0%{opacity:.72}100%{opacity:1}}
 .horse-svg-head{transform-origin:24px -44px}
 @media(prefers-reduced-motion:reduce){.christmas-bulb{animation:none!important}}
+
+/* The visitor-only second room has its own calm white palette and no heavy effects. */
+.white-room-caption{position:absolute;left:50%;top:22px;transform:translateX(-50%);display:flex;flex-direction:column;gap:4px;text-align:center;padding:8px 16px;background:#ffffffed;color:#53665b;border:1px solid #cbd6ce;border-radius:10px;pointer-events:none;z-index:2;max-width:calc(100% - 24px);font-size:11px;white-space:nowrap}
+.white-room-caption b{font-size:12px;letter-spacing:2px;color:#3f5546}
+.immersive-office .white-room-fallback{background:#f7f8f7!important}
+@media(max-width:600px){.white-room-caption{top:100px;font-size:10px}.white-room-caption b{font-size:11px}}

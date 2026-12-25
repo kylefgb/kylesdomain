@@ -372,7 +372,6 @@ function horseApproach(from,spots,peers){
  }
  return best;
 }
-const visitorInDoor=q=>Math.abs(q[0]-PARTITION_X)<.85&&q[1]>-1.92&&q[1]<1.62;
 export function moveVisitorDirect(nav,vector,dt,peers=[]){
  const len=Math.hypot(...vector);if(len<.00001)return {...nav,moving:false,heading:nav.heading||0,gait:(nav.distance||0)/1.18*2*Math.PI};
  const dx=vector[0]/len,dz=vector[1]/len,origin=[...nav.position];let travel=Math.min(.25,Math.max(0,dt))*3.3;
@@ -389,7 +388,7 @@ const seatIsFree=(seat,peers,reserved=[])=>peers.every(q=>!q||Math.hypot(q[0]-se
 export function consumeVisitorHeld(entries,dt){
   const dirs=[];for(const value of entries?.values()||[]){if(typeof value==='string'){dirs.push(value);continue;}if(value?.direction){dirs.push(value.direction);if(dt>0)value.consumed=true;}}return dirs;
 }
-export function visitorTick(state,enabled,command,t,dt,positions,sleeping,delta,held=[],options={}){
+function officeVisitorTick(state,enabled,command,t,dt,positions,sleeping,delta,held=[],options={}){
  if(!enabled){state.active=false;state.request=null;state.pending=null;state.fixture=null;state.action=null;state.seat=null;state.exitSeat=null;state.queued=null;return null;}
  const peers=navigationPeers(positions,visitorIndex,sleeping);
  if(!state.active){const spawn=[VISITOR_SPAWN,[-9.1,-5.65],[-9.6,-4.7],[-8.5,-5.1],[-8.2,-4.1]].find(q=>visitorSafe(q,peers));if(!spawn)return null;Object.assign(state,{active:true,nav:{position:[...spawn]},goal:spawn,pending:null,fixture:null,action:null,waveUntil:0,lastId:command?.id,manual:false,seat:null,exitSeat:null,queued:null});}
@@ -417,13 +416,13 @@ export function visitorTick(state,enabled,command,t,dt,positions,sleeping,delta,
  }
  if(state.queued){request=state.queued;state.queued=null;}
  if(Math.hypot(...vector)>.001){state.pending=null;state.fixture=null;state.action=null;state.waveUntil=0;state.manual=true;state.nav.target=null;state.nav.path=[];const nav=moveVisitorDirect(state.nav,vector,dt,peers);state.goal=[...nav.position];return {...nav,wave:false,face:nav.heading,action:null};}
- if(state.manual){state.manual=false;state.goal=[...from];if(visitorInDoor(from)){const q=[PARTITION_X+(from[0]<PARTITION_X?-1:1)*1.02,from[1]];const goal=visitorGoal(from,q,peers,.7);if(goal)state.goal=goal;}}
+ if(state.manual){state.manual=false;state.goal=[...from];state.nav.target=null;state.nav.path=[];}
  if(request){state.pending=null;state.fixture=null;state.action=null;state.waveUntil=0;
   if(request.kind==='seat'||request.kind==='fixture'&&VISITOR_SEATS[request.fixture]){const id=request.seat||request.fixture,seat=VISITOR_SEATS[id];if(seat&&(!options.meeting||seat.sofa)&&seatIsFree(seat,peers,reserved)&&walkPath(from,seat.seat,visitorIndex,peers).length){state.seat=id;state.goal=seat.seat;state.nav.target=null;state.sitAt=null;}}
   else if(request.kind==='fixture'&&VISITOR_FIXTURES[request.fixture]){const f=VISITOR_FIXTURES[request.fixture];const target=request.fixture==='horse'?horseApproach(from,f.spots,peers):f.spots.find(q=>visitorSafe(q,peers)&&walkPath(from,q,visitorIndex,peers).length);if(target){state.goal=target;state.fixture=request.fixture;state.requestAt=t;state.travelElapsed=0;}}
   else if(request.kind==='greet'&&positions[request.index]){const q=positions[request.index];if(!(request.index===4&&sleeping)){state.pending=request.index;state.greetAt=t;state.greetReplan=t+.5;if(Math.hypot(q[0]-from[0],q[1]-from[1])<=1.85)state.goal=from;else{const target=visitorGoal(from,q,peers);if(target)state.goal=target;}}}
   else if(request.kind==='point'){const target=visitorGoal(from,request.point,peers);if(target)state.goal=target;}
-  else if(['up','down','left','right'].includes(request.kind)){const d=delta(request.kind);const q=[from[0]+d[0]*.75,from[1]+d[1]*.75];const target=visitorGoal(from,q,peers,.45);if(target)state.goal=target;}
+  else if(['up','down','left','right'].includes(request.kind)){const d=delta(request.kind);state.manual=true;state.nav.target=null;state.nav.path=[];const nav=moveVisitorDirect(state.nav,d,Math.min(.065,Math.max(.035,dt)),peers);state.goal=[...nav.position];return {...nav,wave:false,face:nav.heading,action:null};}
  }
  if(state.pending!=null){const q=positions[state.pending];if((state.pending===4&&sleeping)||t-(state.greetAt||t)>24)state.pending=null;else if(q&&Math.hypot(q[0]-from[0],q[1]-from[1])<=1.85){state.waveUntil=t+2.8;state.waveStart=t;state.waveName=TEAM[state.pending].display_name;state.face=Math.atan2(-(q[0]-from[0]),-(q[1]-from[1]));state.goal=[...from];state.pending=null;}else if(q&&t>=(state.greetReplan||0)){const goal=visitorGoal(from,q,peers);if(goal)state.goal=goal;state.greetReplan=t+.75;}}
  const nav=navigate(state.nav,visitorIndex,state.goal,dt,peers);
@@ -431,6 +430,42 @@ export function visitorTick(state,enabled,command,t,dt,positions,sleeping,delta,
  if(state.fixture){state.travelElapsed=(state.travelElapsed||0)+dt;if(nav.arrived){const f=VISITOR_FIXTURES[state.fixture];state.action=state.fixture;state.actionStart=t;state.actionUntil=t+f.duration;state.face=Math.atan2(-(f.center[0]-nav.position[0]),-(f.center[1]-nav.position[1]));state.fixture=null;}else if(state.travelElapsed>22){state.fixture=null;state.goal=[...nav.position];}}
  if(state.action&&t>=state.actionUntil)state.action=null;
  return {...nav,wave:t<state.waveUntil,waveTime:t-(state.waveStart||t),waveName:state.waveName,face:t<state.waveUntil||state.action?state.face:nav.heading,action:state.action,actionLabel:state.action?VISITOR_FIXTURES[state.action].label:null,actionTime:state.action?t-state.actionStart:0};
+}
+
+// The entrance portal is local to the visitor. No employee path or database
+// state can enter this separate coordinate space.
+export const OFFICE_PORTAL={x:-10.30,z:-5.55,halfWidth:.88};
+export const WHITE_ROOM={halfX:6.2,halfZ:5.25,doorX:-5.84,doorZ:-2.75,doorHalfWidth:.89,spawn:[-5.00,-2.75],treeRadius:1.05};
+const PORTAL_DIRECTIONS=new Set(['up','down','left','right']);
+function inputVector(held,delta){const v=[0,0];for(const k of new Set(held)){const d=delta(k);if(d){v[0]+=d[0];v[1]+=d[1];}}return v;}
+function resetAcrossPortal(state,location,command){
+ const pos=location==='white'?[...WHITE_ROOM.spawn]:[...VISITOR_SPAWN];
+ Object.assign(state,{location,active:true,nav:{position:pos,heading:-Math.PI/2,distance:0},goal:pos,request:null,pending:null,fixture:null,action:null,seat:null,exitSeat:null,queued:null,manual:false,waveUntil:0,portalLock:true,portalIntent:false,lastId:command?.id});
+ return {position:pos,location,moving:false,arrived:true,seated:false,gait:0,heading:-Math.PI/2,face:-Math.PI/2,wave:false,action:null};
+}
+const insideDoor=(q,x,z,w)=>q[0]<=x&&Math.abs(q[1]-z)<=w;
+const whiteClear=q=>Math.abs(q[0])<WHITE_ROOM.halfX-.28&&Math.abs(q[1])<WHITE_ROOM.halfZ-.28&&Math.hypot(...q)>WHITE_ROOM.treeRadius;
+function whiteStep(nav,v,dt){const magnitude=Math.hypot(...v),from=[...nav.position];if(magnitude>1e-5){const dx=v[0]/magnitude,dz=v[1]/magnitude;let len=Math.min(.25,Math.max(0,dt))*3.3;
+ while(len>1e-5){const d=Math.min(.075,len),a=nav.position;const next=[[dx,dz],[dx,0],[0,dz]].map(([x,z])=>[a[0]+x*d,a[1]+z*d]).find(q=>whiteClear(q)&&Math.hypot(q[0]-a[0],q[1]-a[1])>.00001);if(!next)break;nav.position=next;len-=d;}}
+ const moved=Math.hypot(nav.position[0]-from[0],nav.position[1]-from[1]);nav.distance=(nav.distance||0)+moved;if(moved>1e-5)nav.heading=Math.atan2(-(nav.position[0]-from[0]),-(nav.position[1]-from[1]));
+ return {position:nav.position,location:'white',moving:moved>1e-5,arrived:false,seated:false,gait:nav.distance/1.18*2*Math.PI,heading:nav.heading||0,face:nav.heading||0,wave:false,action:null};
+}
+export function visitorTick(state,enabled,command,t,dt,positions,sleeping,delta,held=[],options={}){
+ if(!enabled){state.location='office';state.portalLock=false;state.portalIntent=false;return officeVisitorTick(state,false,command,t,dt,positions,sleeping,delta,held,options);}
+ const vector=inputVector(held,delta),manual=Math.hypot(...vector)>1e-5;
+ if(state.portalLock){if(held.length){state.lastId=command?.id;return {position:state.nav.position,location:state.location,moving:false,arrived:true,seated:false,gait:0,heading:state.nav.heading||0,face:state.nav.heading||0,wave:false,action:null};}state.portalLock=false;}
+ const newDirection=command?.id&&command.id!==state.lastId&&PORTAL_DIRECTIONS.has(command.kind),tap=newDirection?delta(command.kind):null;
+ if(state.location==='white'){
+  state.request=null;state.lastId=command?.id;
+  const v=manual?vector:tap||[0,0],nav=whiteStep(state.nav,v,manual?dt:tap?Math.min(.065,Math.max(.035,dt)):0);
+  if(v[0]<-.005&&insideDoor(nav.position,WHITE_ROOM.doorX,WHITE_ROOM.doorZ,WHITE_ROOM.doorHalfWidth))return resetAcrossPortal(state,'office',command);
+  return nav;
+ }
+ state.location='office';
+ const v=manual?vector:tap||[0,0];
+ const nav=officeVisitorTick(state,true,command,t,dt,positions,sleeping,delta,held,options);
+ if(nav&&v[0]<-.005&&!nav.seated&&insideDoor(nav.position,OFFICE_PORTAL.x,OFFICE_PORTAL.z,OFFICE_PORTAL.halfWidth))return resetAcrossPortal(state,'white',command);
+ return nav?{...nav,location:'office'}:null;
 }
 
 // Monitor power is a local visual detail, not a reported work state.
