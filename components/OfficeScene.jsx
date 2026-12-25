@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {TEAM,STATUS,isBusy,isAvailable,breakMotion,socialVisit,horseVisit,MEETING_SPOTS,DESK_STYLES,DESK_POSITIONS,BREAK_SPOTS,HOME_SEATS,navigate,breakActivity,PARTITION_X,GLASS_SECTIONS,MEETING_TABLE,MEETING_CHAIRS,manilaClock,idleDeskMotion,teamMeeting,GAME_SEATS,TV_POSITION,TRASH_SPOT,agentBreak,isSofaSeat,monitorYaw,navigationPeers,NAP_SPOT,VISITOR_SPAWN,visitorTick,consumeVisitorHeld,deskMonitorPower,loungeVisit,markTVActivity,TABLE_DROP,COFFEE_TABLE_DROP,HORSE_CENTER,HORSE_PET_SPOT,HORSE_PET_TARGET} from './team';
+import {TEAM,STATUS,isBusy,isAvailable,breakMotion,socialVisit,horseVisit,horseRoam,horseVisitorHold,releaseHorseVisitor,MEETING_SPOTS,DESK_STYLES,DESK_POSITIONS,BREAK_SPOTS,HOME_SEATS,navigate,breakActivity,PARTITION_X,GLASS_SECTIONS,MEETING_TABLE,MEETING_CHAIRS,manilaClock,idleDeskMotion,teamMeeting,GAME_SEATS,TV_POSITION,TRASH_SPOT,agentBreak,isSofaSeat,monitorYaw,navigationPeers,NAP_SPOT,VISITOR_SPAWN,visitorTick,consumeVisitorHeld,deskMonitorPower,loungeVisit,markTVActivity,TABLE_DROP,COFFEE_TABLE_DROP,HORSE_CENTER,HORSE_PET_SPOT,HORSE_PET_TARGET} from './team';
 import OfficeFallback from './OfficeFallback';
 import {PAMASAHE_LOGO,LOGO_WIDTH,LOGO_HEIGHT} from './pamasaheLogo';
 import {createCityPortal} from './cityPortal';
@@ -301,6 +301,35 @@ function buildOffice(scene){
   softLight(christmasTree,0xffce80,0,2.1,.30,3.2,3.4);
   bunting(room,1.55,5.86,-7.78,0,13.2);bunting(room,-10.78,5.86,2.30,Math.PI/2,9.8);
   bunting(southWall,-6.5,5.88,7.77,Math.PI,6.8);bunting(eastWall,10.79,5.88,0,-Math.PI/2,13.6);
+  const wallStrings=[];
+  function holidayString(parent,x,y,z,yaw,length){
+    const g=group(parent,x,y,z);g.rotation.y=yaw;g.name='Hanging Christmas lights';
+    const pos=[],colors=[],phase=[],n=Math.ceil(length/.55),step=length/n,arc=u=>-.20*Math.sin(Math.PI*u*3)**2;
+    for(let j=0;j<n;j++){
+      const a=-length/2+j*step,b=a+step,ya=arc(j/n),yb=arc((j+1)/n),cx=(a+b)/2,cy=(ya+yb)/2;
+      const cord=box(g,Math.hypot(step,yb-ya),.027,.027,cx,cy,0,0x375c4b,{shadow:false});cord.rotation.z=Math.atan2(yb-ya,step);
+      box(g,.034,.09,.035,cx,cy-.05,.018,0x365347,{shadow:false});
+      const color=treeLightPalette[j%treeLightPalette.length],yy=cy-.13;
+      sphere(g,.059,cx,yy,.027,color,.70,1.2,.70,8).castShadow=false;
+      pos.push(cx,yy,.066);new THREE.Color(color).toArray(colors,colors.length);phase.push((j*.83+yaw)%6.28);
+    }
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('bulbColor',new THREE.Float32BufferAttribute(colors,3));geo.setAttribute('phase',new THREE.Float32BufferAttribute(phase,1));
+    const glow=new THREE.Points(geo,treeLightMat);glow.name='Wall fairy-light glow';g.add(glow);wallStrings.push(glow);return g;
+  }
+  holidayString(room,1.55,5.43,-7.48,0,13.6);
+  holidayString(room,-10.70,5.55,2.30,Math.PI/2,10.7);
+  holidayString(southWall,-6.50,5.49,7.62,Math.PI,7.4);
+  holidayString(eastWall,10.70,5.51,0,-Math.PI/2,14.4);
+  // Flat, hand-cut paper decorations between the glass mullions.
+  const paper=group(room,1.55,3.9,-7.40);paper.name='Christmas paper window cutouts';
+  function paperBar(parent,x,y,length,width,a,color){const m=box(parent,width,length,.014,x,y,0,color,{shadow:false,round:false});m.rotation.z=a;return m;}
+  function snowflake(x,y,r,angle=0){const g=group(paper,x-1.55,y-3.9,0);g.rotation.z=angle;const c=0xf8f5e9;for(let j=0;j<6;j++){const a=j*Math.PI/3,ray=group(g);ray.rotation.z=a;paperBar(ray,0,r*.5,r,.032,0,c);for(const s of [-1,1]){paperBar(ray,s*r*.13,r*.56,r*.35,.026,-s*.76,c);paperBar(ray,s*r*.095,r*.79,r*.23,.024,-s*.76,c);}}box(g,.09,.09,.016,0,0,.002,c,{shadow:false});}
+  function paperStar(x,y,r,color){const shape=new THREE.Shape();for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,d=r*(i%2?.40:1),xx=Math.cos(a)*d,yy=Math.sin(a)*d;i?shape.lineTo(xx,yy):shape.moveTo(xx,yy);}shape.closePath();const mesh=new THREE.Mesh(new THREE.ShapeGeometry(shape),mat(color));mesh.position.set(x-1.55,y-3.9,.005);mesh.castShadow=false;mesh.receiveShadow=false;paper.add(mesh);}
+  function paperTree(x,y,s){const g=group(paper,x-1.55,y-3.9,0);g.scale.setScalar(s);box(g,.10,.12,.015,0,-.25,0,0xa77b56,{shadow:false});for(let j=0;j<3;j++){const w=.31-j*.07,b=-.18+j*.17;const shape=new THREE.Shape();shape.moveTo(-w,b);shape.lineTo(w,b);shape.lineTo(0,b+.38);shape.closePath();const m=new THREE.Mesh(new THREE.ShapeGeometry(shape),mat([0x4e896c,0x74a186,0x88b49a][j]));m.position.z=.003+j*.002;m.castShadow=false;g.add(m);}for(let j=0;j<4;j++){const a=box(g,.058,.058,.016,(j%2?1:-1)*(.13-j*.018),-.09+j*.095,.016,festive[j],{shadow:false});a.rotation.z=.5;}}
+  snowflake(-4.17,4.68,.30,.15);snowflake(-1.37,3.24,.37,.27);snowflake(1.66,4.63,.42,-.1);snowflake(4.43,3.18,.30,.32);snowflake(7.43,4.69,.33,.12);
+  paperStar(-3.66,3.23,.17,0xeccc79);paperStar(.95,3.37,.155,0xf3dca0);paperStar(5.12,4.62,.18,0xeccc79);paperStar(7.06,3.24,.14,0xf8f4e7);
+  paperTree(-.71,4.73,.65);paperTree(3.83,4.7,.60);paperTree(6.95,2.89,.59);
+
 
   // A standing chestnut horse, away from the entrance door. Four articulated
   // leg silhouettes and a long neck/mane read clearly from the isometric camera.
@@ -309,12 +338,13 @@ function buildOffice(scene){
   sphere(horse,.39,-.12,.88,0,coat,1.43,.75,.77,16);
   sphere(horse,.32,-.48,.87,.015,0xaa6f48,.90,.95,.94,14);
   sphere(horse,.29,.28,.89,0,coat,1.02,1.03,.95,14);
+  const horseLegs=[];
   for(const side of [-1,1])for(const front of [-1,1]){
-    const xx=front===1?.31:-.47,zz=side*.20,hind=front===-1;
-    sphere(horse,.115,xx,.62,zz,coat,.80,1.55,.85,10);
-    const upper=cylinder(horse,.084,.066,.36,xx+(hind?-.035:0),.43,zz,coat,9);upper.rotation.z=hind?.12:-.04;
-    const lower=cylinder(horse,.061,.053,.28,xx+(hind?.01:0),.19,zz,front===1&&side===1?blaze:0x875333,9);lower.rotation.z=hind?-.06:.025;
-    box(horse,.15,.11,.17,xx+(hind?.01:0),.065,zz,hoof);
+    const xx=front===1?.31:-.47,zz=side*.20,hind=front===-1,leg=group(horse,xx,.69,zz);
+    sphere(leg,.115,0,-.07,0,coat,.80,1.55,.85,10);
+    const upper=cylinder(leg,.084,.066,.36,hind?-.035:0,-.26,0,coat,9);upper.rotation.z=hind?.12:-.04;
+    const lower=cylinder(leg,.061,.053,.28,hind?.01:0,-.50,0,front===1&&side===1?blaze:0x875333,9);lower.rotation.z=hind?-.06:.025;
+    box(leg,.15,.11,.17,hind?.01:0,-.625,0,hoof);horseLegs.push({leg,side,front});
   }
   const tail=sphere(horse,.125,-.70,.77,.035,mane,.63,1.65,.75,12);tail.rotation.z=-.34;
   sphere(horse,.12,-.80,.49,.06,mane,.72,1.25,.70,10);sphere(horse,.085,-.86,.28,.08,mane,.72,1.22,.7,10);
@@ -695,7 +725,7 @@ function buildOffice(scene){
   // Respect cutaway visibility, picking boundaries and individually animated parts.
   const baseMaterials=new Set(mats.values()), bakedMaterial=new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true});
   const surfaceAtlas=makeOfficeSurfaceAtlas();bakedMaterial.userData.officeAtlas=surfaceAtlas;
-  const dynamicRoots=new Set([hourHand,minuteHand,secondHand,fridgeDoor,trashLid,steam,waterFlow,horseHead,vg,...people.map(p=>p.g)]);
+  const dynamicRoots=new Set([hourHand,minuteHand,secondHand,fridgeDoor,trashLid,steam,waterFlow,horse,horseHead,...horseLegs.map(p=>p.leg),vg,...people.map(p=>p.g)]);
   const scopes=new Set([room,southWall,eastWall,...Object.values(visitorFixtures)]);
   const backSet=new Set(wallBack),leftSet=new Set(wallLeft);
   let staticSaved=0;
@@ -738,7 +768,7 @@ function buildOffice(scene){
   bake(room,fixedChildren,'fixed',excluded);
   // Individual fixture scopes retain raycast identity; animated doors/lids are excluded from their stationary shell.
   for(const [id,g] of Object.entries(visitorFixtures))bake(g,[...g.children],id,new Set([...scopes].filter(o=>o!==g)),id);
-  bake(horseHead,[...horseHead.children],'horse head',new Set(),'horse');
+  bake(horseHead,[...horseHead.children],'horse head',new Set(),'horse');for(const {leg} of horseLegs)bake(leg,[...leg.children],'horse leg',new Set(),'horse');
   for(const g of [southWall,eastWall]){g.visible=true;bake(g,[...g.children],g.name,excluded);g.visible=false;}
   for(const p of people){
     const agent=p.team.agent_id,skip=new Set(p.body.children.filter(o=>!o.isMesh));
@@ -759,7 +789,7 @@ function buildOffice(scene){
     if(!movable&&!o.material.transparent&&!dynamicMaps.has(o.material.map))o.layers.set(1);
   });
 
-  return {horse,horseHead,treeGlow,surfaceAtlas,staticSaved,people,visitor,visitorFixtures,sky,cityPortal,room,loungeShade,lights,shades,hourHand,minuteHand,secondHand,wallBack,wallLeft,southWall,eastWall,wallDisplays,morningPatches,portraitMaterials,portraitLights,fridge,fridgeDoor,steam,waterFlow,trash,trashLid,tvCanvas,tvTex,tvLight};
+  return {horse,horseHead,horseLegs,treeGlow,wallStrings,surfaceAtlas,staticSaved,people,visitor,visitorFixtures,sky,cityPortal,room,loungeShade,lights,shades,hourHand,minuteHand,secondHand,wallBack,wallLeft,southWall,eastWall,wallDisplays,morningPatches,portraitMaterials,portraitLights,fridge,fridgeDoor,steam,waterFlow,trash,trashLid,tvCanvas,tvTex,tvLight};
 }
 
 export default function OfficeScene({agents,connection,selected,onSelect,dark,command,meeting,visitorMode,visitorCommand,visitorHeld}){
@@ -831,7 +861,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         scene.background=null;renderer.autoClear=false;camera.layers.set(0);renderer.render(scene,camera);
         camera.layers.enable(1);scene.background=background;renderer.autoClear=autoClear;
       }
-      const v=new THREE.Vector3(), breaks=new Map(), socialState={}, meetingState={}, loungeState={}, horseState={}, deskPowers=TEAM.map(()=>({})), paths=sceneData.people.map(()=>({})), lastFrame={t:0};
+      const v=new THREE.Vector3(), breaks=new Map(), socialState={}, meetingState={}, loungeState={}, horseState={}, horseMotion={}, deskPowers=TEAM.map(()=>({})), paths=sceneData.people.map(()=>({})), lastFrame={t:0};
       let lastShadow=-Infinity,shadowDark=null,shadowCut=null,perfAt=0,frameSum=0,frameCount=0,fastFrames=0,performanceMode=false,lastPerformanceSwitch=-Infinity,lastDoor=-9,lastLid=-9;
       // Characters are rendered live in both quality modes. A throttled sun
       // shadow map freezes their old silhouettes for ~180ms, then jumps. Keep
@@ -850,7 +880,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
       };
       rugMat.customProgramCacheKey=()=> 'rug-contact-shadow-v2';
       const movingActors=[...sceneData.people.map(p=>p.g),sceneData.visitor.g];
-      for(const g of movingActors)g.traverse(o=>{if(o.isMesh)o.castShadow=false;});
+      for(const g of [...movingActors,sceneData.horse])g.traverse(o=>{if(o.isMesh)o.castShadow=false;});
       // All actor shadows share two instanced draws (floor and clipped rug),
       // rather than adding a separate draw call for each moving employee.
       const floorShadows=new THREE.InstancedMesh(contactGeo,contactMat,movingActors.length*13);
@@ -883,7 +913,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         for(const mat of sceneData.shades)mat.emissiveIntensity=dark?.85:.02;
         const sec=Math.floor(Date.now()/1000);if(sec!==clockSecond){clockSecond=sec;const clock=manilaClock(sec*1000);sceneData.hourHand.rotation.y=-clock.hour*Math.PI/180;sceneData.minuteHand.rotation.y=-clock.minute*Math.PI/180;sceneData.secondHand.rotation.y=-clock.second*Math.PI/180;}
         controls.update();camera.updateMatrixWorld();
-        sceneData.treeGlow.material.uniforms.elapsed.value=reduced.matches?0:t;sceneData.treeGlow.material.uniforms.pointSize.value=Math.max(5,Math.min(16,hostH/(camera.top-camera.bottom)*camera.zoom*renderDpr*.31));renderer.domElement.dataset.treeLights=String(sceneData.treeGlow.geometry.attributes.position.count);
+        sceneData.treeGlow.material.uniforms.elapsed.value=reduced.matches?0:t;sceneData.treeGlow.material.uniforms.pointSize.value=Math.max(5,Math.min(16,hostH/(camera.top-camera.bottom)*camera.zoom*renderDpr*.31));renderer.domElement.dataset.treeLights=String(sceneData.treeGlow.geometry.attributes.position.count);renderer.domElement.dataset.wallLights=String(sceneData.wallStrings.reduce((n,g)=>n+g.geometry.attributes.position.count,0));
         if(sceneData.cityPortal.update(renderer,camera,dark))renderer.domElement.dataset.cityRenderCount=String((Number(renderer.domElement.dataset.cityRenderCount)||0)+1);renderer.domElement.dataset.cityParallax='disabled';
         for(const o of sceneData.wallBack)o.visible=camera.position.z>=-1;
         for(const o of sceneData.wallLeft)o.visible=camera.position.x>=-1;
@@ -900,7 +930,14 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         if(meetingMap){socialState.visit=null;socialState.game=null;}
         const socialFlags=availableFlags.map((ok,i)=>ok&&i!==loungeState.solo?.i&&i!==horseState.visit?.i);
         const baseVisits=meetingMap||socialVisit(t,socialFlags,breaks,socialState,idleFlags,positions);
-        const horseVisits=horseVisit(t,idleFlags,positions,breaks,horseState,baseVisits,{meeting:!!meetingMap,loungeAgent:loungeState.solo?.i,visitorPosition:visitorState.active?visitorState.nav?.position:null});
+        const wantsHorse=horseVisitorHold(visitorState,visitorMode,t,!!visitorHeld?.current?.size);
+        const horseNav=horseRoam(horseMotion,t,dt,!!horseState.visit||wantsHorse,reduced.matches);
+        sceneData.horse.position.set(horseNav.position[0],.16,horseNav.position[1]);sceneData.horse.rotation.y=horseNav.heading;
+        sceneData.horseLegs.forEach(({leg,side,front})=>{const target=horseNav.moving?Math.sin(horseNav.gait+(side*front<0?Math.PI:0))*.34:0;leg.rotation.z=THREE.MathUtils.lerp(leg.rotation.z,target,blend);});
+        releaseHorseVisitor(visitorState,horseNav.home);
+        renderer.domElement.dataset.horseMoving=String(horseNav.moving);renderer.domElement.dataset.horseHome=String(horseNav.home);
+        renderer.domElement.dataset.horsePosition=horseNav.position.map(x=>x.toFixed(3)).join(',');
+        const horseVisits=horseVisit(t,idleFlags,positions,breaks,horseState,baseVisits,{meeting:!!meetingMap,homeReady:horseNav.home,loungeAgent:loungeState.solo?.i,visitorPosition:visitorState.active?visitorState.nav?.position:null});
         const visits=loungeVisit(t,idleFlags,positions,breaks,loungeState,horseVisits,{meeting:!!meetingMap,gameActive:[...baseVisits.values()].some(p=>p.game&&!p.returning),visitorWatching:visitorState.active&&visitorState.action==='tv',visitorSeat:visitorState.active?visitorState.seat:null,visitorPosition:visitorState.active?visitorState.nav?.position:null});
         const reservedSeats=[...visits.values()].flatMap(p=>p.spot&&!p.returning?[p.spot]:[]);
         if(availableFlags[0]&&!visits.has(0)){const ph=agentBreak(t-breaks.get(0),0,agents.find(a=>a.agent_id==='jonatan')?.status);if((ph.moving||ph.interacting)&&!ph.returning&&breakActivity(0,ph).kind==='lounge')reservedSeats.push(BREAK_SPOTS[0]);}
@@ -997,10 +1034,10 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
           const label=tags.current[p.team.agent_id];
           if(label){const speech=label.querySelector('.scene-speech');const line=interacting?(phase.social?phase.line:(phase.elapsed%11<5?act.line:"")):"";if(speech){if(speech.textContent!==(line||""))speech.textContent=line||"";if(speech.hidden!==!line)speech.hidden=!line;}p.g.updateWorldMatrix(true,false);v.set(0,napping?.83:2.62+p.body.position.y,napping?.6:0).applyMatrix4(p.g.matrixWorld).project(camera);putLabel(label,v);}
         }
-        sceneData.horseHead.rotation.z=THREE.MathUtils.lerp(sceneData.horseHead.rotation.z,horsePetting?.10+.027*Math.sin(t*4):-.12+.012*Math.sin(t*1.5),blend);
-        sceneData.horseHead.position.y=1.36+(horsePetting?.018*Math.sin(t*4):.008*Math.sin(t*1.8));
+        sceneData.horseHead.rotation.z=THREE.MathUtils.lerp(sceneData.horseHead.rotation.z,horsePetting?.10+.027*Math.sin(t*4):horseNav.moving?-.06+.045*Math.sin(horseNav.gait):horseNav.resting?-.15+.014*Math.sin(t*1.5):-.08,blend);
+        sceneData.horseHead.position.y=1.36+(horsePetting?.018*Math.sin(t*4):horseNav.moving?.014*Math.sin(horseNav.gait):.008*Math.sin(t*1.8));
         renderer.domElement.dataset.horsePetting=String(horsePetting);
-        v.set(HORSE_CENTER[0]-.12,1.03,HORSE_CENTER[1]).project(camera);renderer.domElement.dataset.horseScreenX=String((v.x*.5+.5)*hostW);renderer.domElement.dataset.horseScreenY=String((-v.y*.5+.5)*hostH);
+        sceneData.horse.updateWorldMatrix(true,false);v.set(-.12,.87,0).applyMatrix4(sceneData.horse.matrixWorld).project(camera);renderer.domElement.dataset.horseScreenX=String((v.x*.5+.5)*hostW);renderer.domElement.dataset.horseScreenY=String((-v.y*.5+.5)*hostH);
         sceneData.steam.visible=coffeeActive&&!reduced.matches;sceneData.waterFlow.visible=waterActive&&!reduced.matches;
         if(coffeeActive){sceneData.steam.children.forEach((p,j)=>{const q=(t*.60+j*.26)%1;p.position.y=.08+q*.44;p.position.x=Math.sin(t*.8+j)*.035;p.scale.setScalar(.6+q*.8);p.material.opacity=(1-q)*.32;});}
         markTVActivity(loungeState,t,!!gameMode,visitorNav?.action==='tv');
@@ -1041,6 +1078,12 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
           }else for(const {arm,fore} of actor.arms){shadowPatch(projectShadow(arm),projectShadow(fore),.26,.23);shadowPatch(projectShadow(fore),projectShadow(fore,0,-.25,0),.23,.21);}
           for(const {leg,shin} of actor.legs){shadowPatch(projectShadow(leg),projectShadow(shin),.29,.26);shadowPatch(projectShadow(shin),projectShadow(shin,0,-.44,-.09),.28,.25);}
         }
+        // The wandering horse's shadow is part of the same two live draws.
+        const h=sceneData.horse;
+        shadowPatch(projectShadow(h,-.55,.85,0),projectShadow(h,.28,.86,0),.66,.55);
+        shadowPatch(projectShadow(h,.35,.96,0),projectShadow(sceneData.horseHead,.11,.10,0),.40,.38);
+        const ponyHead=projectShadow(sceneData.horseHead,.14,0,0);shadowPatch(ponyHead,ponyHead,.48,.40);
+        for(const {leg} of sceneData.horseLegs)shadowPatch(projectShadow(leg),projectShadow(leg,0,-.62,0),.17,.17);
         floorShadows.count=floorCount;rugShadows.count=rugCount;
         floorShadows.instanceMatrix.needsUpdate=rugShadows.instanceMatrix.needsUpdate=true;
         renderer.domElement.dataset.shadowOffsetError=shadowError.toFixed(5);
@@ -1053,7 +1096,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
 
       }
       frame=requestAnimationFrame(draw);
-      return ()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();renderer.domElement.removeEventListener('webglcontextlost',onContextLost);renderer.domElement.removeEventListener('pointerdown',onDown);renderer.domElement.removeEventListener('pointerup',onUp);controls.dispose();scene.traverse(o=>{if(o.isMesh){o.geometry?.dispose();if(o.material?.map&&o.material.map!==sceneData?.cityPortal?.texture)o.material.map.dispose();o.material?.dispose();}});sceneData?.cityPortal?.dispose();sceneData?.surfaceAtlas?.dispose();sceneData?.treeGlow?.geometry.dispose();sceneData?.treeGlow?.material.dispose();lightField.dispose();cacheTarget.dispose();copyGeo.dispose();copyMat.dispose();renderer.dispose();renderer.domElement.remove();world.current=null;};
+      return ()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();renderer.domElement.removeEventListener('webglcontextlost',onContextLost);renderer.domElement.removeEventListener('pointerdown',onDown);renderer.domElement.removeEventListener('pointerup',onUp);controls.dispose();scene.traverse(o=>{if(o.isMesh){o.geometry?.dispose();if(o.material?.map&&o.material.map!==sceneData?.cityPortal?.texture)o.material.map.dispose();o.material?.dispose();}});sceneData?.cityPortal?.dispose();sceneData?.surfaceAtlas?.dispose();sceneData?.wallStrings?.forEach(o=>o.geometry.dispose());sceneData?.treeGlow?.geometry.dispose();sceneData?.treeGlow?.material.dispose();lightField.dispose();cacheTarget.dispose();copyGeo.dispose();copyMat.dispose();renderer.dispose();renderer.domElement.remove();world.current=null;};
     }catch(e){console.error('Office renderer:',e);setFailed(true);renderer?.dispose();renderer?.domElement.remove();return ()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();controls?.dispose();};}
   },[]);
   useEffect(()=>{

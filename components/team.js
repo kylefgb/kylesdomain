@@ -53,6 +53,45 @@ export const TRASH_SPOT=[-8.85,-3.70];
 export const HORSE_CENTER=[-6.30,-3.00],HORSE_PET_SPOT=[-4.90,-3.00],HORSE_PET_TARGET=[-5.50,1.46,-3.00];
 export const TV_POSITION=[1.45,3.24];
 export function horsePetTarget(position){const x=position[0]-HORSE_CENTER[0],z=position[1]-HORSE_CENTER[1];return x>.65?HORSE_PET_TARGET:[HORSE_CENTER[0]+.04,1.10,HORSE_CENTER[1]+Math.sign(z||1)*.30];}
+export const HORSE_ROAM_LOOP=[HORSE_CENTER,[-7.40,-4.40],[-5.60,-4.25],[-4.75,-3.10],[-5.25,-1.35],[-7.10,-.85],[-7.55,-2.00],HORSE_CENTER];
+// The horse wanders on a checked furniture-free loop. It is intentionally not
+// a collision obstacle or peer for employee/visitor navigation.
+export function horseRoam(state,t,dt,hold=false,reduced=false){
+ if(!state.position){Object.assign(state,{position:[...HORSE_CENTER],heading:0,distance:0,next:t+11,round:0,path:[],visited:[HORSE_CENTER],pauseUntil:0,returning:false});}
+ const home=()=>Math.hypot(state.position[0]-HORSE_CENTER[0],state.position[1]-HORSE_CENTER[1])<.025;
+ if((hold||reduced)&&state.path.length&&!state.returning){
+   state.returning=true;state.pauseUntil=0;
+   if(state.visited.length<5)state.path=[...state.visited].reverse().map(q=>[...q]);
+ }
+ if(!hold&&!reduced&&!state.path.length&&home()&&t>=state.next){
+   const sample=Math.sin((state.round+1)*97.23)*43758.5453,choose=state.round===0||sample-Math.floor(sample)<.70;state.round++;
+   if(choose){const route=state.round%2?HORSE_ROAM_LOOP:[...HORSE_ROAM_LOOP].reverse();state.path=route.slice(1).map(q=>[...q]);state.visited=[HORSE_CENTER];state.returning=false;state.pauseUntil=0;}
+   else state.next=t+8+(state.round%4)*5;
+ }
+ let moving=false,desired=home()&&!state.path.length?0:state.heading;
+ let remaining=Math.min(.12,Math.max(0,dt))*.83;
+ while(!reduced&&state.path.length&&remaining>0&&t>=state.pauseUntil){
+   const target=state.path[0],dx=target[0]-state.position[0],dz=target[1]-state.position[1],d=Math.hypot(dx,dz);
+   if(d<.001){state.position=[...target];state.path.shift();state.visited.push(target);if(state.path.length&&!state.returning&&state.visited.length%3===0){state.pauseUntil=t+1.2;break;}continue;}
+   const step=Math.min(d,remaining);desired=Math.atan2(-dz,dx);state.position[0]+=dx/d*step;state.position[1]+=dz/d*step;state.distance+=step;remaining-=step;moving=moving||step>.0001;
+   if(step>=d-.00001){state.position=[...target];state.path.shift();state.visited.push(target);if(state.path.length&&!state.returning&&state.visited.length%3===0){state.pauseUntil=t+1.2;break;}}
+ }
+ if(!state.path.length&&home()){state.position=[...HORSE_CENTER];desired=0;if(state.returning||moving){state.next=t+24+(state.round%5)*4;state.returning=false;state.restAt=t;}}
+ const delta=((desired-state.heading+Math.PI*3)%(2*Math.PI))-Math.PI;state.heading+=delta*Math.min(1,Math.max(0,dt)*4);
+ // Resting means the horse has returned home; no teleport and no navigation obstruction.
+ return {position:[...state.position],heading:state.heading,moving,home:home()&&!state.path.length,resting:home()&&!state.path.length&&!moving,gait:state.distance*8.2};
+}
+export function horseVisitorHold(state,enabled,t,manual=false){
+ if(!enabled||manual){state.horseQueued=null;return false;}
+ if(state.request?.kind==='fixture'&&state.request.fixture==='horse'){state.horseQueued={at:t};state.request=null;}
+ else if(state.request)state.horseQueued=null;
+ if(state.horseQueued&&t-state.horseQueued.at>48)state.horseQueued=null;
+ return !!state.horseQueued||state.fixture==='horse'||state.action==='horse';
+}
+export function releaseHorseVisitor(state,ready){
+ if(ready&&state.horseQueued){state.request={kind:'fixture',fixture:'horse'};state.horseQueued=null;}
+}
+
 const near=(a,b)=>a&&b&&Math.hypot(a[0]-b[0],a[1]-b[1])<.12;
 export function socialVisit(t,available,breaks,state,idle=available,positions=[]){
   if(!state.initialized){state.initialized=true;state.next=t+13;state.visit=null;state.round=0;state.gameNext=t+20;state.gameRound=0;state.game=null;}
@@ -105,7 +144,7 @@ export function socialVisit(t,available,breaks,state,idle=available,positions=[]
 // ten-second walk), then offers seven seconds of petting before returning.
 export function horseVisit(t,idle,positions,breaks,state,visits,options={}){
  if(!state.initialized){state.initialized=true;state.next=t+8;state.round=0;state.visit=null;}
- const {meeting=false,visitorPosition=null,loungeAgent=null}=options;
+ const {meeting=false,visitorPosition=null,loungeAgent=null,homeReady=true}=options;
  let v=state.visit;
  if(v&&(meeting||!idle[v.i]||visits.has(v.i))){if(idle[v.i])breaks.set(v.i,t);state.visit=null;state.next=t+14;v=null;}
  if(meeting)return visits;
@@ -117,7 +156,7 @@ export function horseVisit(t,idle,positions,breaks,state,visits,options={}){
   merged.set(v.i,{horse:true,social:true,spot:HORSE_PET_SPOT,face:Math.PI/2,interacting:petting,moving:!petting,hold:!v.returning,returning:!!v.returning,elapsed:petting?t-v.arrivedAt:t-v.start,line:petting&&t-v.arrivedAt<3?'Good horse!':''});
   return merged;
  }
- if(t<state.next)return visits;
+ if(t<state.next||!homeReady)return visits;
  const ready=idle.flatMap((ok,i)=>ok&&i!==loungeAgent&&!visits.has(i)&&near(positions[i],HOME_SEATS[i])?[i]:[]);
  if(!ready.length){state.next=t+4;return visits;}
  if(visitorPosition&&Math.hypot(visitorPosition[0]-HORSE_PET_SPOT[0],visitorPosition[1]-HORSE_PET_SPOT[1])<.90){state.next=t+5;return visits;}
@@ -184,7 +223,7 @@ const rect=(x,z,w,d)=>[x-w/2,z-d/2,x+w/2,z+d/2];
 const furnishing=[
   ...DESK_POSITIONS.map(([x,z],i)=>rect(x,z,DESK_STYLES[i].width,1.55)),
   rect(-10.35,-1.5,1.1,2.45),rect(-10.28,-3.70,.62,.62),rect(...TV_POSITION,3.02,.48),rect(-10.3,.77,1.15,1.94),rect(-10.32,4.87,1.13,1.22),rect(-10.2,3.1,.9,.9),
-  rect(-7.1,-7.15,2.9,1.0),rect(-4.38,-7.0,1.78,1.78),rect(...HORSE_CENTER,2.0,1.0),rect(1.45,7,3.65,1.22),
+  rect(-7.1,-7.15,2.9,1.0),rect(-4.38,-7.0,1.78,1.78),rect(1.45,7,3.65,1.22),
   ...GLASS_SECTIONS.map(([z,d])=>rect(PARTITION_X,z,.16,d)),
   rect(MEETING_TABLE.x,MEETING_TABLE.z,MEETING_TABLE.w,MEETING_TABLE.d),
   ...MEETING_CHAIRS.map(([x,z])=>rect(x,z,.87,.92)),
@@ -323,6 +362,16 @@ export const VISITOR_FIXTURES={
  plant3:{label:'Watering the plant',center:[10.18,-6.7],spots:[[9.1,-6.7]],duration:5},
  tv:{label:'Watching TV',center:TV_POSITION,spots:[[2.90,3.9],[-.20,3.8]],duration:8}
 };
+function horseApproach(from,spots,peers){
+ let best=null,bestDistance=Infinity;
+ const inside=q=>Math.abs(q[0]-HORSE_CENTER[0])<1.04&&Math.abs(q[1]-HORSE_CENTER[1])<.54;
+ for(const q of spots){
+  if(!visitorSafe(q,peers))continue;const path=walkPath(from,q,visitorIndex,peers);if(!path.length)continue;
+  let a=from,dist=0,entered=false,left=!inside(from);for(const b of path){const len=Math.hypot(b[0]-a[0],b[1]-a[1]);dist+=len;const n=Math.max(1,Math.ceil(len/.10));for(let i=1;i<=n;i++){const pt=[a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n];if(!inside(pt))left=true;else if(left)entered=true;}a=b;}
+  if(!entered&&dist<bestDistance){best=q;bestDistance=dist;}
+ }
+ return best;
+}
 const visitorInDoor=q=>Math.abs(q[0]-PARTITION_X)<.85&&q[1]>-1.92&&q[1]<1.62;
 export function moveVisitorDirect(nav,vector,dt,peers=[]){
  const len=Math.hypot(...vector);if(len<.00001)return {...nav,moving:false,heading:nav.heading||0,gait:(nav.distance||0)/1.18*2*Math.PI};
@@ -371,7 +420,7 @@ export function visitorTick(state,enabled,command,t,dt,positions,sleeping,delta,
  if(state.manual){state.manual=false;state.goal=[...from];if(visitorInDoor(from)){const q=[PARTITION_X+(from[0]<PARTITION_X?-1:1)*1.02,from[1]];const goal=visitorGoal(from,q,peers,.7);if(goal)state.goal=goal;}}
  if(request){state.pending=null;state.fixture=null;state.action=null;state.waveUntil=0;
   if(request.kind==='seat'||request.kind==='fixture'&&VISITOR_SEATS[request.fixture]){const id=request.seat||request.fixture,seat=VISITOR_SEATS[id];if(seat&&(!options.meeting||seat.sofa)&&seatIsFree(seat,peers,reserved)&&walkPath(from,seat.seat,visitorIndex,peers).length){state.seat=id;state.goal=seat.seat;state.nav.target=null;state.sitAt=null;}}
-  else if(request.kind==='fixture'&&VISITOR_FIXTURES[request.fixture]){const f=VISITOR_FIXTURES[request.fixture];const target=f.spots.find(q=>visitorSafe(q,peers)&&walkPath(from,q,visitorIndex,peers).length);if(target){state.goal=target;state.fixture=request.fixture;state.requestAt=t;state.travelElapsed=0;}}
+  else if(request.kind==='fixture'&&VISITOR_FIXTURES[request.fixture]){const f=VISITOR_FIXTURES[request.fixture];const target=request.fixture==='horse'?horseApproach(from,f.spots,peers):f.spots.find(q=>visitorSafe(q,peers)&&walkPath(from,q,visitorIndex,peers).length);if(target){state.goal=target;state.fixture=request.fixture;state.requestAt=t;state.travelElapsed=0;}}
   else if(request.kind==='greet'&&positions[request.index]){const q=positions[request.index];if(!(request.index===4&&sleeping)){state.pending=request.index;state.greetAt=t;state.greetReplan=t+.5;if(Math.hypot(q[0]-from[0],q[1]-from[1])<=1.85)state.goal=from;else{const target=visitorGoal(from,q,peers);if(target)state.goal=target;}}}
   else if(request.kind==='point'){const target=visitorGoal(from,request.point,peers);if(target)state.goal=target;}
   else if(['up','down','left','right'].includes(request.kind)){const d=delta(request.kind);const q=[from[0]+d[0]*.75,from[1]+d[1]*.75];const target=visitorGoal(from,q,peers,.45);if(target)state.goal=target;}
