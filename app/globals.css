@@ -151,3 +151,9 @@ html,body{height:100%;margin:0;overflow:hidden;background:#f7faf8}
 .visitor-tag{background:#284f70!important;color:#ffe6a0!important;border-color:#e6bd6b!important}
 
 .visitor-wave{transform-origin:14px -41px;animation:visitor-wave .4s ease-in-out infinite alternate}@keyframes visitor-wave{to{transform:rotate(14deg)}}@media(prefers-reduced-motion:reduce){.visitor-wave{animation:none}}
+
+.visitor-dir{touch-action:none;user-select:none;-webkit-user-select:none}.visitor-dir:active{background:#d8ede0;transform:translateY(1px)}
+
+.visitor-sip{animation:visitor-sip 2.4s ease-in-out infinite}.visitor-read{animation:visitor-read 3s ease-in-out infinite}.visitor-water-plant{transform-origin:13px -31px;animation:visitor-plant 2s ease-in-out alternate infinite}
+@keyframes visitor-sip{40%,65%{transform:translate(-9px,-15px)}}@keyframes visitor-read{50%{transform:translateY(-2px)}}@keyframes visitor-plant{to{transform:rotate(-24deg)}}
+@media(prefers-reduced-motion:reduce){.visitor-sip,.visitor-read,.visitor-water-plant{animation:none}}

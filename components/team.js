@@ -3,7 +3,7 @@ export const TEAM = [
   {agent_id:'official',display_name:'Atlas',gender:'Male',style:'swept',role:'Official sources',theme:'#63a6a4',job:'Verifies first-party information',spot:'coffee'},
   {agent_id:'social',display_name:'Mira',gender:'Female',style:'bob',role:'Social updates',theme:'#cb86a2',job:'Tracks public announcements',spot:'water'},
   {agent_id:'compare',display_name:'Compass',gender:'Male',style:'quiff',role:'Pamasahe research',theme:'#e8b66d',job:'Researches and verifies Pamasahe routes',spot:'books'},
-  {agent_id:'plan',display_name:'Nova',gender:'Female',style:'ponytail',role:'Pamasahe QA and publishing',theme:'#8eb1db',job:'Checks and publishes route updates',spot:'nap'},
+  {agent_id:'plan',display_name:'Nova',gender:'Female',style:'ponytail',role:'Pamasahe QA and publishing',theme:'#8eb1db',job:'Checks and publishes route updates',spot:'table'},
   {agent_id:'qa',display_name:'Sage',gender:'Female',style:'bun',role:'Pamasahe route editing',theme:'#9fac7f',job:'Edits Pamasahe schedules and fares',spot:'plant'}
 ];
 export const STATUS = {
@@ -67,7 +67,7 @@ export function socialVisit(t,available,breaks,state,idle=available,positions=[]
     }
   }
   if(!state.game&&!state.visit&&t>=state.gameNext){
-    const ready=idle.flatMap((ok,i)=>i!==4&&ok&&available[i]&&near(positions[i],HOME_SEATS[i])?[i]:[]);
+    const ready=idle.flatMap((ok,i)=>ok&&available[i]&&near(positions[i],HOME_SEATS[i])?[i]:[]);
     const chance=state.gameRound===0||Math.sin(t*1.23+state.gameRound*3.7)>.0;
     if(ready.length>=2&&chance){const pair=[ready[state.gameRound%ready.length],ready[(state.gameRound+1)%ready.length]];state.game={pair,start:t,kind:GAME_KINDS[state.gameRound%GAME_KINDS.length],playStart:null};state.gameRound++;return socialVisit(t,available,breaks,state,idle,positions);}
     state.gameNext=t+7;
@@ -87,7 +87,7 @@ export function socialVisit(t,available,breaks,state,idle=available,positions=[]
     }
   }
   if(t>=state.next){
-    const ready=available.flatMap((a,i)=>a&&!(i===4&&idle[i])&&breaks.has(i)&&!breakMotion(t-breaks.get(i),i).moving&&breakMotion(t-breaks.get(i),i).progress===0?[i]:[]);
+    const ready=available.flatMap((a,i)=>a&&breaks.has(i)&&!breakMotion(t-breaks.get(i),i).moving&&breakMotion(t-breaks.get(i),i).progress===0?[i]:[]);
     if(ready.length>=2){
       const a=state.round%ready.length,b=(a+1+(state.round%Math.max(1,ready.length-1)))%ready.length;
       const pair=[ready[a],ready[b]],q=state.round%2===1?deskVisitSpot(pair[0],pair[1]):null;
@@ -134,11 +134,11 @@ export const DESK_STYLES=[
 ];
 // Jonatan occupies the central workstation; Mira takes the former manager row and Nova takes Mira's row.
 // Offset the left desks to widen the entrance and provide a clear route through the glass doorway.
-export const DESK_POSITIONS=[[4.45,.05],[.45,-.70],[.20,-4.9],[8.70,-4.9],[4.45,-4.9],[8.70,.05]];
+export const DESK_POSITIONS=[[4.45,.05],[8.70,4.65],[.20,-4.9],[8.70,-4.9],[4.45,-4.9],[8.70,.05]];
 export const NAP_SPOT=[-1.55,5.3];
 export const isSofaSeat=p=>[BREAK_SPOTS[0],...GAME_SEATS].some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<.12);
 export const monitorYaw=(i,dx)=>i===0?Math.atan2(-dx,1.94):0;
-export const BREAK_SPOTS=[[3.65,6.95],[-8.7,-1.5],[-8.8,3.15],[-7.1,-5.63],[1.55,5.1],[8.85,6.20]];
+export const BREAK_SPOTS=[[3.65,6.95],[-8.7,-1.5],[-8.8,3.15],[-7.1,-5.63],[1.55,5.1],[-1.3,-2.1]];
 export const KITCHEN_SPOTS=[[-8.65,.32],[-8.65,1.50]];
 export function breakActivity(i,phase){
   if(i===4&&phase.nap)return {kind:"nap",position:NAP_SPOT,rotation:0,line:""};
@@ -146,7 +146,7 @@ export function breakActivity(i,phase){
   if(cycle>0&&(i+cycle)%5===0)return {kind:'trash',position:TRASH_SPOT,rotation:Math.PI/2,line:'Tidying up.'};
   if((i===2&&cycle%2===0)||(cycle>0&&(i+cycle)%3===0))return cycle%2===0?{kind:'fridge',position:[-8.77,5.14],rotation:Math.PI/2,line:'Let’s get a snack!'}:{kind:'snack',position:KITCHEN_SPOTS[i%2],rotation:Math.PI/2,line:'Snack time!'};
   const kinds=['lounge','coffee','water','books','books','plant'],lines=['A little rest.','Coffee time!','Staying hydrated.','A good read.','Quick reading break.','Time to water the plant!'];
-  return {kind:kinds[i],position:BREAK_SPOTS[i],rotation:[0,Math.PI/2,Math.PI/2,0,-Math.PI/2,Math.atan2(-(.87),-(.53))][i],line:lines[i]};
+  return {kind:kinds[i],position:BREAK_SPOTS[i],rotation:[0,Math.PI/2,Math.PI/2,0,-Math.PI/2,0][i],line:lines[i]};
 }
 export const HOME_SEATS=DESK_POSITIONS.map(([x,z])=>[x,z+1.55]);
 const rect=(x,z,w,d)=>[x-w/2,z-d/2,x+w/2,z+d/2];
@@ -159,7 +159,7 @@ const furnishing=[
   ...MEETING_CHAIRS.map(([x,z])=>rect(x,z,.87,.92)),
   rect(3.65,4.65,1.9,1.9),rect(1.4,6.1,1.1,1.1),
   rect(5.95,6.75,.86,.86),rect(6.45,7.25,.7,.7),
-  ...[[-10,-6.9],[10.2,-6.7],[9.7,6.7],[-10,6.75]].map(([x,z])=>rect(x,z,.9,.9))
+  ...[[-10,-6.9],[10.2,-6.7],[-1.3,-3.2],[-10,6.75]].map(([x,z])=>rect(x,z,.9,.9))
 ];
 const chairs=HOME_SEATS.map(([x,z])=>rect(x,z,1.02,.90));
 export function clearFloor(x,z,i,space=.31){
@@ -258,12 +258,8 @@ export function navigate(state,i,target,dt,peers=[]){
   if(advance>.001)state.heading=Math.atan2(-(state.position[0]-prev[0]),-(state.position[1]-prev[1]));
   return {position:state.position,moving:advance>.001,arrived:at(state.position,target),seated:at(state.position,HOME_SEATS[i])||seatAccess.some(({seat})=>at(state.position,seat)),gait:state.distance/1.18*2*Math.PI,heading:state.heading||0};
 }
-// Nova has a dedicated idle-only nap. Work and meetings always preempt it.
-export function agentBreak(elapsed,i,status){
-  if(i===4&&status==='idle'){if(!Number.isFinite(elapsed)||elapsed<6)return {progress:0,interacting:false,moving:false};const phase=elapsed-6;return {nap:true,hold:true,progress:1,moving:phase<10,interacting:true,returning:false,elapsed:phase};}
-  return breakMotion(elapsed,i);
-}
-
+// All idle characters use the normal desk, social and furniture break schedule.
+export function agentBreak(elapsed,i,status){return breakMotion(elapsed,i);}
 // Local visitor: this movement is never a reported employee or database status.
 export const VISITOR_SPAWN=[-9.5,-5.55];
 const visitorIndex=TEAM.length;
@@ -272,20 +268,47 @@ function visitorGoal(from,wanted,peers,radius=1.8){
  const candidates=[wanted];for(let r=.35;r<=radius;r+=.35)for(let j=0;j<12;j++){const a=j*Math.PI/6;candidates.push([wanted[0]+r*Math.cos(a),wanted[1]+r*Math.sin(a)])}
  for(const q of candidates){if(!visitorSafe(q,peers))continue;if(walkPath(from,q,visitorIndex,peers).length)return q;}return null;
 }
-export function visitorTick(state,enabled,command,t,dt,positions,sleeping,delta){
- if(!enabled){state.active=false;state.request=null;state.pending=null;return null;}
+
+export const VISITOR_FIXTURES={
+ fridge:{label:'Getting a snack',center:[-10.32,4.87],spots:[[-8.77,5.14],[-8.78,5.48]],duration:5},
+ trash:{label:'Using the bin',center:[-10.28,-3.70],spots:[[-8.85,-3.7],[-8.8,-3.25]],duration:3},
+ coffee:{label:'Coffee break',center:[-10.23,-1.65],spots:[[-8.7,-1.5],[-8.7,-2]],duration:5},
+ water:{label:'Drinking water',center:[-10.12,3.12],spots:[[-8.8,3.15],[-8.8,2.7]],duration:4},
+ books:{label:'Reading a book',center:[-7.1,-7.15],spots:[[-7.1,-5.63],[-6.4,-5.6]],duration:7},
+ plant0:{label:'Watering the plant',center:[-10,-6.9],spots:[[-9.1,-6.2],[-9.1,-6.9]],duration:5},
+ plant1:{label:'Watering the plant',center:[-1.3,-3.2],spots:[[-1.3,-2.1],[-2.1,-2.65]],duration:5},
+ plant2:{label:'Watering the plant',center:[-10,6.75],spots:[[-9,6.4],[-9,6.8]],duration:5},
+ plant3:{label:'Watering the plant',center:[10.18,-6.7],spots:[[9.1,-6.7]],duration:5},
+ tv:{label:'Watching TV',center:TV_POSITION,spots:[[5.1,3.9],[2,3.8]],duration:8}
+};
+const visitorInDoor=q=>Math.abs(q[0]-PARTITION_X)<.85&&q[1]>-1.92&&q[1]<1.62;
+export function moveVisitorDirect(nav,vector,dt,peers=[]){
+ const len=Math.hypot(...vector);if(len<.00001)return {...nav,moving:false,heading:nav.heading||0,gait:(nav.distance||0)/1.18*2*Math.PI};
+ const dx=vector[0]/len,dz=vector[1]/len,origin=[...nav.position];let travel=Math.min(.25,Math.max(0,dt))*3.3;
+ while(travel>1e-5){const step=Math.min(travel,.075),a=nav.position;const candidates=[[dx,dz],[dx,0],[0,dz],...[-.45,.45,-.9,.9].map(angle=>[dx*Math.cos(angle)-dz*Math.sin(angle),dx*Math.sin(angle)+dz*Math.cos(angle)])];
+  const next=candidates.map(([x,z])=>[a[0]+x*step,a[1]+z*step]).find(q=>Math.hypot(q[0]-a[0],q[1]-a[1])>.00001&&lineClear(a,q,visitorIndex)&&peerLineClear(a,q,peers));if(!next)break;nav.position=next;travel-=step;
+ }
+ const d=Math.hypot(nav.position[0]-origin[0],nav.position[1]-origin[1]);nav.distance=(nav.distance||0)+d;if(d>.00001)nav.heading=Math.atan2(-(nav.position[0]-origin[0]),-(nav.position[1]-origin[1]));return {position:nav.position,moving:d>.00001,arrived:false,seated:false,gait:nav.distance/1.18*2*Math.PI,heading:nav.heading||0};
+}
+export function visitorTick(state,enabled,command,t,dt,positions,sleeping,delta,held=[]){
+ if(!enabled){state.active=false;state.request=null;state.pending=null;state.fixture=null;state.action=null;return null;}
  const peers=navigationPeers(positions,visitorIndex,sleeping);
- if(!state.active){const spawn=[VISITOR_SPAWN,[-9.1,-5.65],[-9.6,-4.7],[-8.5,-5.1],[-8.2,-4.1]].find(q=>visitorSafe(q,peers));if(!spawn)return null;Object.assign(state,{active:true,nav:{position:[...spawn]},goal:spawn,pending:null,waveUntil:0,lastId:command?.id});}
+ if(!state.active){const spawn=[VISITOR_SPAWN,[-9.1,-5.65],[-9.6,-4.7],[-8.5,-5.1],[-8.2,-4.1]].find(q=>visitorSafe(q,peers));if(!spawn)return null;Object.assign(state,{active:true,nav:{position:[...spawn]},goal:spawn,pending:null,fixture:null,action:null,waveUntil:0,lastId:command?.id,manual:false});}
  let request=state.request;state.request=null;
  if(command?.id&&command.id!==state.lastId){state.lastId=command.id;request=command;}
  const from=state.nav.position;
- if(request){
-  state.pending=null;state.waveUntil=0;
-  if(request.kind==='greet'&&positions[request.index]){const q=positions[request.index];if(!(request.index===4&&sleeping)){state.pending=request.index;if(Math.hypot(q[0]-from[0],q[1]-from[1])<=1.85)state.goal=from;else{const target=visitorGoal(from,q,peers);if(target)state.goal=target;}}}
+ const vector=[0,0];for(const k of new Set(held)){const d=delta(k);if(d){vector[0]+=d[0];vector[1]+=d[1];}}
+ if(Math.hypot(...vector)>.001){state.pending=null;state.fixture=null;state.action=null;state.waveUntil=0;state.manual=true;state.nav.target=null;state.nav.path=[];const nav=moveVisitorDirect(state.nav,vector,dt,peers);state.goal=[...nav.position];return {...nav,wave:false,face:nav.heading,action:null};}
+ if(state.manual){state.manual=false;state.goal=[...from];if(visitorInDoor(from)){const q=[PARTITION_X+(from[0]<PARTITION_X?-1:1)*1.02,from[1]];const goal=visitorGoal(from,q,peers,.7);if(goal)state.goal=goal;}}
+ if(request){state.pending=null;state.fixture=null;state.action=null;state.waveUntil=0;
+  if(request.kind==='fixture'&&VISITOR_FIXTURES[request.fixture]){const f=VISITOR_FIXTURES[request.fixture];const target=f.spots.find(q=>visitorSafe(q,peers)&&walkPath(from,q,visitorIndex,peers).length);if(target){state.goal=target;state.fixture=request.fixture;state.requestAt=t;}}
+  else if(request.kind==='greet'&&positions[request.index]){const q=positions[request.index];if(!(request.index===4&&sleeping)){state.pending=request.index;if(Math.hypot(q[0]-from[0],q[1]-from[1])<=1.85)state.goal=from;else{const target=visitorGoal(from,q,peers);if(target)state.goal=target;}}}
   else if(request.kind==='point'){const target=visitorGoal(from,request.point,peers);if(target)state.goal=target;}
-  else if(['up','down','left','right'].includes(request.kind)){const d=delta(request.kind);const q=[from[0]+d[0]*1.05,from[1]+d[1]*1.05];const target=visitorGoal(from,q,peers,.7);if(target)state.goal=target;}
+  else if(['up','down','left','right'].includes(request.kind)){const d=delta(request.kind);const q=[from[0]+d[0]*.75,from[1]+d[1]*.75];const target=visitorGoal(from,q,peers,.45);if(target)state.goal=target;}
  }
  if(state.pending!=null){const q=positions[state.pending];if(state.pending===4&&sleeping)state.pending=null;else if(q&&Math.hypot(q[0]-from[0],q[1]-from[1])<=1.85){state.waveUntil=t+2;state.waveName=TEAM[state.pending].display_name;state.face=Math.atan2(-(q[0]-from[0]),-(q[1]-from[1]));state.goal=[...from];state.pending=null;}}
  const nav=navigate(state.nav,visitorIndex,state.goal,dt,peers);
- return {...nav,wave:t<state.waveUntil,waveName:state.waveName,face:t<state.waveUntil?state.face:nav.heading};
+ if(state.fixture){if(nav.arrived){const f=VISITOR_FIXTURES[state.fixture];state.action=state.fixture;state.actionStart=t;state.actionUntil=t+f.duration;state.face=Math.atan2(-(f.center[0]-nav.position[0]),-(f.center[1]-nav.position[1]));state.fixture=null;}else if(t-state.requestAt>22){state.fixture=null;state.goal=[...nav.position];}}
+ if(state.action&&t>=state.actionUntil)state.action=null;
+ return {...nav,wave:t<state.waveUntil,waveName:state.waveName,face:t<state.waveUntil||state.action?state.face:nav.heading,action:state.action,actionLabel:state.action?VISITOR_FIXTURES[state.action].label:null,actionTime:state.action?t-state.actionStart:0};
 }
