@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import {TEAM,STATUS,isBusy,isAvailable,breakMotion,socialVisit,MEETING_SPOTS,DESK_STYLES,DESK_POSITIONS,BREAK_SPOTS,HOME_SEATS,navigate} from './team';
+import {screenArtwork,SCREEN_W,SCREEN_H} from './screenArt';
 
 const desks=DESK_POSITIONS;
 const activities=BREAK_SPOTS;
@@ -14,7 +15,13 @@ function Box({x=0,y=0,z=0,w=1,h=1,d=1,top='#d5b380',front='#a9784e',side='#90613
 }
 function Carpet({x,z,w,d,color='#899e80'}){return <g><Box x={x} z={z} y={.04} w={w} d={d} h={.035} top={color} front="#7e8c71" side="#7e8c71"/>{Array.from({length:8},(_,j)=><g key={j}>{line([x-w/2+.15+j*(w-.3)/7,.085,z-d/2+.14],[x-w/2+.15+j*(w-.3)/7,.085,z+d/2-.14],'#e3d6b3',1)}</g>)}</g>}
 function Plant({x,z,size=1}){const [px,py]=p(x,.04,z);return <g transform={`translate(${px} ${py}) scale(${size})`}><ellipse rx="15" ry="6" fill="#3e3e2e" opacity=".16"/><path d="M-11,-1 L-9,-19 Q0,-23 10,-19 L11,-1 Q0,4 -11,-1" fill="#ad7652"/><ellipse cy="-19" rx="10.5" ry="4" fill="#624e35"/>{Array.from({length:7},(_,i)=>{const angle=(-75+i*24)*Math.PI/180,h=22+(i%3)*9,ex=Math.sin(angle)*h*.74,ey=-19-Math.cos(angle)*h;return <g key={i}><path d={`M0,-19 Q${(ex*.35)},${ey+12} ${ex},${ey}`} stroke="#66834f" strokeWidth="2" fill="none"/><ellipse cx={ex} cy={ey} rx="5" ry="12" transform={`rotate(${(i-3)*22} ${ex} ${ey})`} fill={['#769661','#4d7454','#91a96e'][i%3]}/></g>})}</g>}
-function Desk({x,z,index,active}){const style=DESK_STYLES[index];return <g data-desk-style={style.kind}>
+function MonitorArt({x,z,y,w,h,index,secondary,status,time}){
+ const [px,py]=p(x-w/2,y,z),{items,label}=screenArtwork(index,secondary,status,time);
+ return <g transform={`matrix(${w*27/SCREEN_W} ${w*12/SCREEN_W} 0 ${h*33/SCREEN_H} ${px} ${py})`} data-screen={label} aria-hidden="true">
+ {items.map((v,k)=>v.type==='rect'?<rect key={k} x={v.x} y={v.y} width={v.w} height={v.h} fill={v.fill}/>:v.type==='text'?<text key={k} x={v.x} y={v.y} fill={v.fill} fontSize={v.size} fontWeight="700">{v.text}</text>:<polygon key={k} points={v.points.map(a=>a.join(',')).join(' ')} fill={v.fill}/>)}
+ </g>;
+}
+function Desk({x,z,index,status,time}){const style=DESK_STYLES[index];return <g data-desk-style={style.kind}>
  <Box x={x} z={z+1.55} y={.12} w={.34} d={.34} h={.50} top="#63786a" front="#536356" side="#3c5146"/>
  <Box x={x} z={z+1.55} y={.68} w={.9} d={.82} h={.17} top={style.chair} front={style.leg} side={style.edge}/>
  <Box x={x} z={z+1.94} y={.76} w={.9} d={.18} h={.8} top={style.mat} front={style.chair} side={style.leg}/>
@@ -26,8 +33,8 @@ function Desk({x,z,index,active}){const style=DESK_STYLES[index];return <g data-
   <Box x={x+dx} z={z-.33} y={1.65} w={.8} d={.52} h={.07} top="#677b71" front="#41564d" side="#30483e"/>
   <Box x={x+dx} z={z-.38} y={1.70} w={.15} d={.14} h={.33} top="#63786f" front="#3f5b4d" side="#30493b"/>
   <Box x={x+dx} z={z-.39} y={2.02} w={j?.93:1.36} d={.12} h={j?.62:.87} top="#63766d" front="#334a40" side="#22392e"/>
-  {poly([[x+dx-(j?.40:.60),2.10,z-.315],[x+dx+(j?.40:.60),2.10,z-.315],[x+dx+(j?.40:.60),j?2.56:2.80,z-.315],[x+dx-(j?.40:.60),j?2.56:2.80,z-.315]],active?'#72bca2':'#2c443b',{className:active?'fallback-monitor active':'fallback-monitor'})}
-  {Array.from({length:active?4:1},(_,k)=><g key={k}>{line([x+dx-.34,2.55-k*.11,z-.31],[x+dx+.25-(k%2)*.12,2.55-k*.11,z-.31],active?'#dcf3cc':'#637f6e',1.1)}</g>)}
+  <MonitorArt x={x+dx} z={z-.315} y={j?2.56:2.80} w={j?.80:1.20} h={j?.46:.70} index={index} secondary={j} status={status} time={time}/>
+
  </g>)}
  <Box x={x-.22} z={z+.36} y={1.65} w={1.1} d={.38} h={.045} top="#e1dfce" front="#adb6a5" side="#9fa997"/>
  {Array.from({length:7},(_,j)=><g key={j}>{line([x-.68+j*.14,1.7,z+.25],[x-.68+j*.14,1.7,z+.47],'#a0aa98',1.2)}</g>)}
@@ -85,7 +92,7 @@ export default function OfficeFallback({agents,connection,selected,onSelect,dark
  const live=connection==='live';
  const roster=TEAM.map(t=>agents.find(a=>a.agent_id===t.agent_id)||t);
  const items=[{x:-10,z:-6.9,draw:<Plant x={-10} z={-6.9} size={1.2}/>},{x:10.2,z:-6.7,draw:<Plant x={10.2} z={-6.7}/>},{x:-10.35,z:-1.5,draw:<Coffee/>},{x:-10.2,z:3.1,draw:<Water/>},{x:10.2,z:-2,draw:<Bookshelf/>},{x:9.7,z:6.7,draw:<Plant x={9.7} z={6.7} size={1.3}/>},{x:-10,z:6.75,draw:<Plant x={-10} z={6.75} size={.9}/>},{x:3.65,z:7,draw:<Sofa/>},{x:3.25,z:4.55,draw:<g><Box x={3.25} z={4.55} y={.1} w={.22} d={.22} h={.73} top="#956b49" front="#74573a" side="#614932"/><Box x={3.25} z={4.55} y={.83} w={1.67} d={1.35} h={.10} top="#c9a46d" front="#9d7948" side="#85633d"/><Box x={3.1} z={4.40} y={.94} w={.5} d={.37} h={.06} top="#d5a794" front="#ad7b66" side="#946353"/></g>},{x:6.45,z:7.25,draw:<g><Box x={6.45} z={7.25} y={.08} w={.62} d={.62} h={.08} top="#a38c63" front="#7b6845" side="#685639"/><Box x={6.45} z={7.25} y={.16} w={.08} d={.08} h={2.2} top="#a3875d" front="#795d3d" side="#715d42"/><Box x={6.45} z={7.25} y={2.34} w={.84} d={.84} h={.53} top="#f4e0ad" front="#d4bd8b" side="#c3aa79"/></g>}];
- desks.forEach(([x,z],i)=>items.push({x,z,draw:<Desk x={x} z={z} index={i} active={live&&isBusy(roster[i].status)}/>}));
+ desks.forEach(([x,z],i)=>items.push({x,z,draw:<Desk x={x} z={z} index={i} status={live?roster[i].status:"offline"} time={motion.reduced?0:motion.time}/>}));
  const availableFlags=roster.map(a=>live&&isAvailable(a.status)&&!motion.reduced);
  availableFlags.forEach((available,i)=>{if(!available)breaks.current.delete(i);else if(!breaks.current.has(i))breaks.current.set(i,motion.time);});
  const visits=socialVisit(motion.time,availableFlags,breaks.current,socialState.current);

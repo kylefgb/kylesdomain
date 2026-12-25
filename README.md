@@ -18,3 +18,6 @@ The site is public when GitHub Pages is public. Keep only coarse role/status inf
 
 ## Database setup
 For a fresh Supabase project, apply `supabase/office_agent_status.sql` once. The live application uses the existing secured table. The public key is intentionally publishable; inserts/updates are not granted to browser visitors.
+
+### Office visuals
+Desk furniture is personalized by role. Idle visits follow collision-aware paths and sit only in designated seats. Monitor contents are original illustrative graphics (not actual browser sessions, media playback or task contents); the live database status determines which artwork is shown.

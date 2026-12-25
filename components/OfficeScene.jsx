@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {TEAM,STATUS,isBusy,isAvailable,breakMotion,socialVisit,MEETING_SPOTS,DESK_STYLES,DESK_POSITIONS,BREAK_SPOTS,HOME_SEATS,navigate} from './team';
 import OfficeFallback from './OfficeFallback';
+import {SCREEN_W,SCREEN_H,drawScreen} from './screenArt';
 
 const C={cream:0xe4d7b6,wall:0xdad3b5,wood:0xa97c4e,darkWood:0x553f31,green:0x355d4d,metal:0x3a4b46,light:0xeae6d5,ink:0x233b33,glass:0xaed4cf};
 const DESKS=DESK_POSITIONS;
@@ -122,18 +123,22 @@ function buildOffice(scene){
     box(d,w,.17,1.53,0,1.63,0,color(style.top));
     box(d,w-.12,.12,1.42,0,1.48,0,color(style.edge));
     for(let xx of [-w/2+.20,w/2-.20])for(let zz of [-.60,.60])box(d,.16,1.29,.16,xx,.80,zz,color(style.leg));
-    const screenMat=new THREE.MeshStandardMaterial({color:0x273e3b,emissive:0x60c89f,emissiveIntensity:0,roughness:.65});
+    const displays=[];
+    function display(w,h,x,y,z,j){
+      const canvas=document.createElement('canvas');canvas.width=SCREEN_W;canvas.height=SCREEN_H;
+      drawScreen(canvas,i,j,'offline',0);
+      const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+      const material=new THREE.MeshBasicMaterial({map:texture,toneMapped:false});
+      const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),material);mesh.position.set(x,y,z);d.add(mesh);displays.push({canvas,texture,j,last:''});
+    }
     box(d,.72,.05,.49,-.40,1.75,-.30,C.metal);
     box(d,.11,.42,.11,-.40,1.94,-.48,C.metal);
     box(d,1.36,.88,.12,-.40,2.44,-.43,C.metal);
-    box(d,1.24,.75,.045,-.40,2.44,-.34,0x253938,{material:screenMat});
-    const screenLines=[];
-    for(let k=0;k<5;k++){const ll=box(d,.19+(k%3)*.20,.021,.013,-.85+((k%3)*.08),2.67-k*.11,-.31,0x87b99f,{shadow:false});screenLines.push(ll);}
+    display(1.24,.75,-.40,2.44,-.365,0);
     if(style.monitor.length===2){
       box(d,.15,.29,.15,.85,1.89,-.42,C.metal);
       box(d,.93,.69,.10,.85,2.31,-.43,C.metal);
-      box(d,.81,.57,.03,.85,2.31,-.35,0x25403a,{material:screenMat});
-      for(let k=0;k<3;k++)screenLines.push(box(d,.55-k*.11,.024,.02,.75,2.45-k*.13,-.316,0x87b99f,{shadow:false}));
+      display(.81,.57,.85,2.31,-.374,1);
     }
     box(d,1.08,.06,.35,-.22,1.77,.39,0xc5c5ac);
     for(let j=0;j<7;j++)box(d,.10,.019,.14,-.64+j*.14,1.81,.39,0x89978a,{shadow:false});
@@ -157,7 +162,7 @@ function buildOffice(scene){
     for(let j=0;j<5;j++){const sp=group(chair);sp.rotation.y=j*Math.PI*2/5;box(sp,.095,.07,.58,0,.09,.24,C.metal);sphere(sp,.10,0,.13,.51,0x3a443d,1,.8,.65)}
     box(chair,.89,.19,.83,0,.78,0,[0x806c51,0x658276,0x917183,0x9f885c,0x698298,0x6d8c65][i]);
     box(chair,.89,.83,.19,0,1.18,.43,[0x806c51,0x658276,0x917183,0x9f885c,0x698298,0x6d8c65][i]);
-    return {screenMat,screenLines,chair};
+    return {displays,chair};
   }
   const desks=DESKS.map(([x,z],i)=>desk(x,z,i));
   const character=(t,i)=>{
@@ -288,8 +293,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
           p.mug.visible=interacting&&['coffee','water'].includes(activity);
           p.book.visible=interacting&&activity==='books';
           p.ring.material.opacity=selected===p.team.agent_id ? .90 : working ? .45 : 0;
-          p.desk.screenMat.emissiveIntensity=THREE.MathUtils.lerp(p.desk.screenMat.emissiveIntensity,working?1.1+.17*Math.sin(t*4+i):.05,.10);
-          p.desk.screenLines.forEach((m,j)=>{m.visible=working||j===0});
+          p.desk.displays.forEach(display=>{const step=reduced.matches?0:Math.floor(t*3);const stamp=status+':'+step;if(stamp!==display.last){drawScreen(display.canvas,i,display.j,status,step/3);display.texture.needsUpdate=true;display.last=stamp;}});
           const label=tags.current[p.team.agent_id];
           if(label){p.g.updateMatrixWorld();v.set(0,2.62+p.body.position.y,0).applyMatrix4(p.g.matrixWorld).project(camera);label.style.left=((v.x*.5+.5)*100)+'%';label.style.top=((-v.y*.5+.5)*100)+'%';label.style.visibility=v.z<1&&v.x>-1.1&&v.x<1.1&&v.y>-1.1&&v.y<1.1?'visible':'hidden';}
         }
