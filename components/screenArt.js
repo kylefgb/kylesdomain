@@ -3,7 +3,7 @@
 export const SCREEN_W=160,SCREEN_H=100;
 const work=['Task board','Source research','Announcement feed','Data comparison','Edit plan','Quality checks'];
 const idle=['Video player','Web browser','News reader','Photo gallery','Calendar','Puzzle game','Music library','Weather app','Map explorer'];
-export function screenArtwork(i,j,status,time){
+function legacyScreenArtwork(i,j,status,time){
   const busy=status==='working'||status==='reviewing',available=status==='idle'||status==='completed';
   const items=[],r=(x,y,w,h,fill)=>items.push({type:'rect',x,y,w,h,fill}),t=(x,y,text,fill='#27413b',size=7)=>items.push({type:'text',x,y,text,fill,size}),p=(points,fill)=>items.push({type:'polygon',points,fill});
   const phase=Math.floor(time*2+i*2+j*3),accent=['#b8895b','#3b9f9a','#cb819d','#70a9c7','#877fc1','#86a76b'][i];
@@ -131,3 +131,51 @@ export function televisionArtwork(power,time,gameKind=null,gameElapsed=0){
 function paintLocalScreen(canvas,art){const ctx=canvas.getContext('2d');for(const v of art.items){ctx.fillStyle=v.fill;if(v.type==='rect')ctx.fillRect(v.x,v.y,v.w,v.h);else if(v.type==='text'){ctx.font='bold '+v.size+'px sans-serif';ctx.fillText(v.text,v.x,v.y);}else{ctx.beginPath();v.points.forEach(([x,y],n)=>n?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();}}}
 export function drawPoweredOff(canvas){paintLocalScreen(canvas,poweredOffArtwork(canvas.width,canvas.height));}
 export function drawTelevision(canvas,power,time,gameKind=null,gameElapsed=0){paintLocalScreen(canvas,televisionArtwork(power,time,gameKind,gameElapsed));}
+// Distinct original miniature UI programs, explicitly illustrative.
+const ROLE_PROGRAMS=[
+ {1:[['kanban','Operations board'],['timeline','Dispatch timeline']],2:[['charts','Fleet analytics'],['map','Service overview']],3:[['console','Task console'],['log','Review log']]},
+ {0:[['search','Source research'],['document','Operator reference'],['map','Route research']]},
+ {0:[['feed','Announcement feed'],['search','Public notices'],['calendar','Advisory calendar']]},
+ {0:[['table','Route comparison'],['charts','Data reconciliation']],1:[['diff','Difference report'],['log','Discrepancy log']]},
+ {0:[['checklist','QA checklist'],['table','Fare validation'],['charts','Quality report']]},
+ {0:[['document','Route editor'],['table','Schedule edits']],1:[['kanban','Publishing queue'],['timeline','Update checklist']]}
+];
+const QUIET_PROGRAMS=[['calendar','Calendar'],['gallery','Photo gallery'],['map','Travel map'],['weather','Weather'],['music','Music library'],['document','Notebook'],['search','Web search'],['feed','News reader'],['puzzle','Puzzle game'],['log','Reading journal'],['charts','Personal dashboard'],['checklist','Daily planner'],['timeline','Upcoming events']];
+const programColors=['#b8895b','#3b9f9a','#cb819d','#70a9c7','#877fc1','#86a76b'];
+export function youtubeArtwork(status,time){
+ if(!['working','reviewing','idle','completed'].includes(status))return legacyScreenArtwork(0,4,status,time);
+ const items=[],r=(x,y,w,h,fill)=>items.push({type:'rect',x,y,w,h,fill}),t=(x,y,text,fill='#f3f1ed',size=7)=>items.push({type:'text',x,y,text,fill,size}),p=(points,fill)=>items.push({type:'polygon',points,fill});
+ r(0,0,160,100,'#172025');r(0,0,160,15,'#222b2f');r(5,4,13,8,'#e74240');p([[10,5],[10,11],[15,8]],'#ffffff');t(21,10,'YouTube','#ffffff',9);r(72,3,81,9,'#384347');t(77,9,'Search videos','#a5b4b6',5);
+ r(5,19,104,59,'#a5d1dc');p([[5,57],[31,29],[53,57],[72,34],[109,55],[109,78],[5,78]],'#5d9388');p([[30,33],[31,29],[37,35]],'#e9efcc');r(5,58,104,20,'#519aa8');
+ const x=9+(time*5.4)%76,y=66+Math.sin(time*2)*1.3;
+ r(x-3,y+5,23,1,'#d1edeb');r(x-7,y+7,20,1,'#abdce0');p([[x,y],[x+23,y],[x+21,y+6],[x+3,y+6]],'#e8e3c9');r(x+4,y-5,15,5,'#f7efe1');r(x+7,y-9,8,4,'#ece5cc');r(x+10,y-8,4,2,'#487b90');r(x+19,y-3,5,3,'#d98752');
+ for(let k=0;k<3;k++){const cx=8+(time*2+k*37)%85;r(cx,24+k*3,13,2,'#e8efdf');}
+ r(5,73,104,5,'#20292a');r(5,76,104,2,'#6b7577');r(5,76,12+(time*2.5)%92,2,'#ee3538');r(7,73,1,2,'#ffffff');r(10,73,1,2,'#ffffff');t(89,75,'HD','#ebefe9',4);
+ t(5,86,'Island ferry views • Original','#f5f3ec',6.5);t(5,94,'Kyle’s travel studio','#aab9b7',5.5);r(82,90,27,7,'#374647');t(86,95,'SIMULATED','#d5ddda',3.8);
+ for(let k=0;k<3;k++){const yy=19+k*26;r(114,yy,41,15,['#87aab6','#98bca4','#c1a47d'][k]);p([[114,yy+15],[127,yy+3],[139,yy+15],[150,yy+7],[155,yy+15]],['#5f8584','#6c9278','#806e58'][k]);r(114,yy+17,38,2,'#c5cdcc');r(114,yy+20,25,2,'#6f8383');}
+ return {items,label:'YouTube · simulated video'};
+}
+function interfaceArtwork(type,label,i,j,time){const items=[],a=programColors[i]||'#759888',n=Math.floor(time*3+i*7+j*13),r=(x,y,w,h,fill)=>items.push({type:'rect',x,y,w,h,fill}),t=(x,y,text,fill='#31443f',size=6)=>items.push({type:'text',x,y,text,fill,size}),p=(points,fill)=>items.push({type:'polygon',points,fill});
+ const dark=['console','diff','puzzle','music'].includes(type);r(0,0,160,100,dark?'#202e34':'#edf0eb');r(0,0,160,13,dark?'#314448':'#365953');t(5,9,label,'#f5f4e6',7.5);r(135,4,4,4,'#7bd0a0');r(143,4,4,4,'#dfb57d');r(151,4,4,4,'#cf887e');
+ const lines=(x,y,w,count,color='#879a90')=>{for(let k=0;k<count;k++)r(x,y+k*5,Math.max(7,w-((k*9+n)%21)),2,color);};
+ switch(type){
+ case 'kanban':for(let c=0;c<3;c++){const x=4+c*51;r(x,17,47,79,'#d9e5dc');r(x,17,47,8,[a,'#7aab98','#b7a578'][c]);t(x+3,23,['TO DO','ACTIVE','REVIEW'][c],'#eef4ed',5);for(let k=0;k<3;k++){const y=29+k*20;r(x+3,y,41,16,'#fff');r(x+5,y+2,3,11,[a,'#8bb69c','#cea87f'][(c+k)%3]);lines(x+10,y+4,28,2);}}break;
+ case 'charts':for(let k=0;k<3;k++){r(4+k*51,17,47,17,'#fbfcf7');t(7+k*51,23,['STATUS','REVIEW','TREND'][k],a,5);t(8+k*51,31,String(10+(k*17+n%8)), '#3a514a',8);}r(4,39,98,57,'#fff');for(let k=0;k<8;k++){const h=10+(k*9+n%11)%38;r(11+k*11,91-h,7,h,k%2?a:'#88ae9f');}r(108,39,48,57,'#f8faf6');for(let k=0;k<6;k++){r(112,43+k*8,5,5,a);r(120,44+k*8,18+(k*3+n)%15,2,'#778f85');}break;
+ case 'console':r(4,17,152,78,'#152a2d');for(let k=0;k<12;k++){t(7,23+k*6,String(k+1).padStart(2,'0'),'#7a918c',5);r(20+(k%3)*7,21+k*6,25+(k*11+n*2)%96,2,[a,'#9bd6b9','#d9c48c'][k%3]);}r(20+(n%12)*8,92,5,2,'#9ceabe');break;
+ case 'timeline':r(4,17,152,78,'#fff');for(let c=0;c<7;c++){const x=44+c*15;r(x,19,1,70,'#d9e3db');t(x+2,24,String(c+1),'#6d8178',5);}for(let k=0;k<7;k++){const y=30+k*9;r(8,y,26+(k*3)%8,2,'#718b81');r(44+(k*7+n%4)%35,y-1,17+(k*11)%48,5,[a,'#90bca4','#c4ad83'][k%3]);}break;
+ case 'map':r(4,17,152,78,'#bad0bd');for(let k=0;k<7;k++){r(4,24+k*10,152,2,'#f5f0df');r(20+k*20,17,2,78,'#f5f0df');}p([[4,82],[36,50],[84,61],[115,27],[156,36],[156,17],[4,17]],'#8fb9c5');p([[14,89],[39,57],[83,67],[112,34],[152,41],[152,45],[113,38],[84,72],[40,61],[16,93]],a);for(let k=0;k<5;k++)r(19+k*29,52+(k*7)%25,5,5,'#e9bf80');r(42+n%55,61,6,5,'#e87a69');break;
+ case 'search':r(7,18,146,12,'#fff');r(11,22,93,4,a);r(133,18,20,12,'#7eaa99');for(let k=0;k<4;k++){const y=34+k*15;r(7,y,146,13,'#fff');r(10,y+2,41+(k*13)%40,3,'#4e879d');lines(10,y+7,98,1);r(132,y+3,15,7,['#90b4b0','#a1bfa2','#c7b089'][k%3]);}break;
+ case 'feed':r(4,17,24,78,'#d4e2d8');for(let k=0;k<7;k++){r(7,21+k*10,5,5,a);r(14,23+k*10,10,2,'#8c9b92');}for(let k=0;k<3;k++){const y=17+k*27;r(32,y,124,24,'#fff');r(35,y+3,7,7,[a,'#7ea993','#c6ae83'][k]);r(45,y+4,48,2,'#708d7f');lines(36,y+13,70,2);r(118,y+4,34,16,['#adc4b5','#aac0cb','#d5c3a7'][k]);}break;
+ case 'table':r(4,17,152,78,'#fff');r(4,17,152,10,a);for(let c=1;c<5;c++)r(4+c*30,27,1,68,'#d5dfd7');for(let k=0;k<8;k++){const y=29+k*8;if(k===n%8)r(4,y,152,7,'#e1ead7');for(let c=0;c<5;c++)r(8+c*30,y+2,8+(k*7+c*9)%17,2,c===4?a:'#91a79e');r(4,y+7,152,1,'#dfe6df');}break;
+ case 'diff':for(let c=0;c<2;c++){const x=4+c*77;r(x,17,73,78,'#263a39');t(x+4,24,c?'PROPOSED':'CURRENT',c?'#a4d3a9':'#e1a49b',6);for(let k=0;k<10;k++){const y=28+k*6;r(x+3,y,67,5,k%3===c?(c?'#355e46':'#634247'):'#293f40');r(x+7,y+1,19+(k*9+n)%38,2,k%3===c?(c?'#a5d7ad':'#e0a8a1'):'#92a9a3');}}break;
+ case 'document':r(16,17,128,78,'#fff');r(25,23,67,6,a);for(let k=0;k<11;k++)r(25,35+k*5,63+(k*17+n)%45,2,'#879d92');r(25+((n%8)*11),92,5,2,a);break;
+ case 'checklist':r(4,17,100,78,'#fff');r(109,17,47,78,'#dce7df');for(let k=0;k<8;k++){const y=22+k*9;r(8,y,6,6,k<=n%8?'#6da98c':'#d3ddd4');lines(19,y+2,75,1);}t(113,27,'CHECKED',a,5);t(116,43,String(45+n%50)+'%',a,12);for(let k=0;k<4;k++)r(114,63+k*6,13+(k*7+n)%23,3,a);break;
+ case 'log':r(5,17,150,78,'#fff');for(let k=0;k<8;k++){const y=21+k*9;r(9,y,6,6,k%3===0?'#80b194':k%3===1?'#e4bd7f':'#a7b7b0');r(21,y+1,22,2,'#8b9d92');r(49,y+1,43+(k*7+n)%49,2,a);r(137,y+1,12,3,'#a9bdb1');}break;
+ case 'calendar':for(let k=0;k<35;k++){const x=5+k%7*22,y=17+Math.floor(k/7)*15;r(x,y,20,13,k===n%35?'#bad8b7':'#fff');t(x+3,y+8,String(k+1),'#748a80',5);}break;
+ case 'gallery':for(let k=0;k<6;k++){const x=5+k%3*51,y=17+Math.floor(k/3)*39;r(x,y,48,35,['#a6c9c9','#a2bea0','#c2b4a0'][k%3]);p([[x+2,y+31],[x+20,y+7],[x+45,y+29]],'#688f81');r(x+31,y+5,6,6,'#f5dca3');}break;
+ case 'weather':r(5,17,150,42,'#a8d3df');t(11,44,'28°','#294854',23);r(111,27,18,13,'#f1e3b7');r(104,35,37,8,'#dce9e6');for(let k=0;k<5;k++){r(6+k*30,63,27,31,'#fff');t(10+k*30,74,['MON','TUE','WED','THU','FRI'][k],a,5);r(12+k*30,80,14,5,'#b4d1cf');}break;
+ case 'music':r(5,17,62,62,'#779d90');r(18,30,36,36,'#283f3c');r(29,41,14,14,'#d9be8d');for(let k=0;k<6;k++){r(75,21+k*10,6,6,k===n%6?'#c7d99e':'#7d9b92');r(86,23+k*10,35+(k*11)%29,2,'#b8d2c2');}r(5,89,150,3,'#607d72');r(5,89,15+n%130,3,'#a5d2b4');break;
+ case 'puzzle':for(let k=0;k<50;k++){const x=5+k%10*15,y=19+Math.floor(k/10)*15;r(x,y,13,13,['#d4a48d','#77a9a6','#99b88f','#9bb4ce'][Math.floor(k+n/3)%4]);}break;
+ default:r(5,17,150,78,'#fff');lines(10,23,122,12,a);
+ }return {items,label};}
+export function screenArtwork(i,j,status,time){const busy=status==='working'||status==='reviewing',available=status==='idle'||status==='completed';if(i===0&&j===4)return youtubeArtwork(status,time);if(!busy&&!available)return legacyScreenArtwork(i,j,status,time);const programs=busy?(ROLE_PROGRAMS[i]?.[j]||ROLE_PROGRAMS[i]?.[0]||[['document','Task notes']]):QUIET_PROGRAMS;const slot=busy?Math.floor(time/23+i+j)%programs.length:(i*2+j*4+Math.floor(time/18))%programs.length;const [type,label]=programs[slot];return interfaceArtwork(type,label,i,j,time);}

@@ -32,7 +32,7 @@ function DeskLamp({x,z,index,dark}){
  {index===0?<rect x="-7" y="-20" width="14" height="8" rx="2.5" fill={glow} className="lamp-shade"/>:index===2?<circle cx="0" cy="-17" r="6" fill={glow} className="lamp-shade"/>:index===3?<rect x="-3" y="-22" width="16" height="4" rx="1.5" fill={glow} className="lamp-shade"/>:index===5?<path d="M-6,-12 Q-6,-23 6,-23 L7,-12Z" fill={glow} className="lamp-shade"/>:<path d={index===1?'M-11,-20 L-2,-20 L2,-13 L-14,-13Z':'M0,-21 L7,-20 L11,-12 L-4,-12Z'} fill={glow} className="lamp-shade"/>}
  </g>
 }
-const monitorSpecs=i=>i===0?[{dx:-1.39,w:.61,h:1.09,y:2.49,mode:'portrait'},{dx:-.42,w:1.06,h:.66,y:2.32},{dx:.69,w:.92,h:.60,y:2.30},{dx:-.42,w:1.02,h:.60,y:3.12},{dx:.69,w:.92,h:.60,y:3.10,mode:'game'}]:DESK_STYLES[i].monitor.map((dx,j)=>({dx,w:j?.81:1.24,h:j?.57:.75,y:j?2.31:2.44}));
+const monitorSpecs=i=>i===0?[{dx:-1.39,w:.61,h:1.09,y:2.49,mode:'portrait'},{dx:-.42,w:1.06,h:.66,y:2.32},{dx:.69,w:.92,h:.60,y:2.30},{dx:-.42,w:1.02,h:.60,y:3.12},{dx:.69,w:.92,h:.60,y:3.10,mode:'youtube'}]:DESK_STYLES[i].monitor.map((dx,j)=>({dx,w:j?.81:1.24,h:j?.57:.75,y:j?2.31:2.44}));
 const Desk=memo(function Desk({x,z,index,status,time,dark,powered=true}){const style=DESK_STYLES[index];return <g data-desk-style={style.kind}>
  <Box x={x} z={z+1.55} y={.12} w={.34} d={.34} h={.50} top="#63786a" front="#536356" side="#3c5146"/>
  <Box x={x} z={z+1.55} y={.68} w={.9} d={.82} h={.17} top={style.chair} front={style.leg} side={style.edge}/>
@@ -270,6 +270,8 @@ export default function OfficeFallback({agents,connection,selected,onSelect,dark
  {dark&&<g transform={`translate(${510+view.x} ${335+view.y}) scale(${view.zoom}) translate(-510 -335)`} className="night-glow-overlay" pointerEvents="none">
   {desks.map(([x,z],i)=>{const [px,py]=p(x,.065,z+.7);return <g key={i}><ellipse cx={px} cy={py} rx="47" ry="27" fill="url(#warmDeskGlow)" opacity=".20"/>{monitorOn[i]&&<ellipse cx={px-13} cy={py-7} rx="31" ry="20" fill="url(#coolDeskGlow)" opacity=".19"/>}<DeskLamp x={x} z={z} index={i} dark={true}/>{monitorOn[i]&&monitorSpecs(i).map(({dx,w,h,y,mode},j)=><MonitorArt key={j} x={x+dx} z={z-.315} y={y+h/2} w={w} h={h} index={i} secondary={j} status={live?roster[i].status:"offline"} time={motion.reduced?0:Math.floor(motion.time*2)/2} mode={mode}/>)}</g>})}
   <ellipse cx={p(3.75,.065,6.75)[0]} cy={p(3.75,.065,6.75)[1]} rx="44" ry="29" fill="url(#warmDeskGlow)" opacity=".28"/>
+  {[{id:'food',source:[-9.88,2.75,.77],target:[-9.98,1.65,1.45],rx:34,ry:27,w:25,a:-26,o:.37},{id:'books-upper',source:[-7.1,3.71,-6.68],target:[-7.1,2.90,-6.77],rx:46,ry:30,w:45,a:24,o:.34},{id:'books-lower',source:[-7.1,1.18,-6.68],target:[-7.1,.76,-6.77],rx:39,ry:23,w:38,a:24,o:.25},{id:'painting',source:[-9.55,4.83,-7.61],target:[-9.55,4.15,-7.80],rx:28,ry:23,w:28,a:24,o:.32}].map(({id,source,target,rx,ry,w,a,o})=>{const [sx,sy]=p(...source),[tx,ty]=p(...target);return <g key={id} data-accent-light={id}><ellipse cx={tx} cy={ty} rx={rx} ry={ry} fill="url(#warmDeskGlow)" opacity={o}/><g transform={`translate(${sx} ${sy}) rotate(${a})`}><rect x={-w/2} y="-2.8" width={w} height="5.6" rx="1.5" fill="#536461"/><rect x={-w*.41} y="1" width={w*.82} height="2" rx=".8" fill="#ffdd9f"/></g></g>})}
+
  </g>}
  </svg><div className="fallback-badge">◇ &nbsp;2D compatibility view</div></div>;
 }

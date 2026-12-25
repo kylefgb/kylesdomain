@@ -40,6 +40,12 @@ function buildOffice(scene){
   function softLight(parent,color,x,y,z,power,range){const l=new THREE.PointLight(color,0,range,2);l.position.set(x,y,z);parent.add(l);lights.push({light:l,power});return l;}
   function lampShade(color,emissive){return new THREE.MeshStandardMaterial({color,emissive,emissiveIntensity:0,roughness:.5});}
   const shades=[];
+  function accent(parent,x,y,z,w,power,range){
+    const housing=box(parent,w,.12,.22,x,y,z,0x536461,{shadow:false});
+    const bulb=box(parent,w*.82,.045,.10,x,y-.075,z+.025,0xffe1b0,{shadow:false});
+    bulb.material=lampShade(0xf1d4a5,0xffca82);shades.push(bulb.material);
+    softLight(parent,0xffd9a5,x,y-.18,z+.12,power,range);return housing;
+  }
   box(room,22.8,.65,16.7,0,-.35,0,0x455d61);
   box(room,22.6,.12,16.5,0,.04,0,0x9eaea7);
   // Modern floor tiles in two coordinated shades, separated by the glass partition.
@@ -99,6 +105,7 @@ function buildOffice(scene){
   box(southWall,4.3,1.72,.08,-6.74,4.17,7.94,0x597579,{shadow:false});
   box(southWall,4.10,1.52,.055,-6.74,4.17,7.86,0xe9dbc5,{shadow:false});
   for(let j=0;j<6;j++){const h=.43+(j*7%4)*.25;box(southWall,.48,h,.04,-8.29+j*.61,3.48+h/2,7.81,[0x64898f,0x466b73,0xb78d74][j%3],{shadow:false});}
+  const muralLamp=group(southWall,-6.74,5.19,7.64);muralLamp.rotation.y=Math.PI;accent(muralLamp,0,0,.06,2.7,3.4,3.0);
   // East cutaway wall: status overview display instead of a second window.
   box(eastWall,.28,5.9,16.35,11.2,3.02,0,C.wall,{shadow:false});
   box(eastWall,.43,.15,16.5,11.2,6.04,0,0xf7f8f5,{shadow:false});
@@ -114,6 +121,7 @@ function buildOffice(scene){
     const picture=new THREE.Mesh(new THREE.PlaneGeometry(1.38,2.21),new THREE.MeshStandardMaterial({map:texture,roughness:.88,metalness:0}));
     picture.position.z=.124;frame.add(picture);
   });
+  for(const x of [-3.72,0,3.72])accent(gallery,x,1.46,.30,.85,1.8,3.0);
   southWall.visible=false;eastWall.visible=false;
   // White-framed glass divider with an unobstructed doorway.
   const glassMat=new THREE.MeshPhysicalMaterial({color:0x9acbd1,transparent:true,opacity:.22,roughness:.22,metalness:0,depthWrite:false,side:THREE.DoubleSide});
@@ -153,6 +161,7 @@ function buildOffice(scene){
     sphere(a,.22,.39,.23,.11,0xe9a776,1,1,.06);
     for(let j=0;j<7;j++){const h=.35+((j*7)%5)*.12;box(a,.18,h,.027,-.59+j*.19,-.48+h/2,.12,[0x608c98,0x385c68,0x779e9b][j%3]);for(let k=0;k<3;k++)if(.07+k*.105<h)box(a,.042,.040,.016,-.59+j*.19,-.43+k*.105,.14,0xf4ddaa,{shadow:false});}
     box(a,1.48,.11,.028,0,-.49,.14,0x5c9398);
+    accent(a,0,.68,.36,1.08,2.4,2.3);
   }
   art(-9.55,4.15,-7.95,0);
   function plant(x,z,size=1,kind=0){
@@ -189,6 +198,7 @@ function buildOffice(scene){
     }
   }
   box(shelf,2.9,.20,1.13,0,3.87,.09,0x526565);
+  accent(shelf,0,3.71,.47,2.35,4.2,3.1);accent(shelf,0,1.18,.47,2.15,2.2,2.1);
   cylinder(shelf,.18,.18,.28,-.63,4.11,.10,0xcbbd8c);
   box(shelf,.47,.12,.39,.33,4.03,.1,0x6d8670);
   // Pedal bin near entrance and coffee station; lid opens for clicks or cleanup.
@@ -225,6 +235,7 @@ function buildOffice(scene){
   box(kitchen,.07,.27,.07,.51,1.79,-.23,0xb6c5bd);box(kitchen,.07,.07,.28,.51,1.94,-.13,0xb6c5bd);
   cylinder(kitchen,.23,.15,.10,.48,1.72,.43,0xdcc8a2);
   for(let j=0;j<4;j++)sphere(kitchen,.10,.36+(j%2)*.14,1.83+(j%2)*.04,.35+Math.floor(j/2)*.13,[0xcb7862,0xe3b760,0x8eaa60,0xbc875f][j]);
+  accent(kitchen,0,2.75,.42,1.28,5.5,3.3);
   // Refrigerator with interior shelves, snacks and a hinged door.
   const fridge=group(room,-10.32,0,4.87);fridge.rotation.y=Math.PI/2;
   box(fridge,1.15,2.75,1.10,0,1.5,0,0xd9ddd0);
@@ -335,7 +346,7 @@ function buildOffice(scene){
       monitor(1.06,.66,-.42,2.32,1);
       monitor(.92,.60,.69,2.30,2);
       monitor(1.02,.60,-.42,3.12,3,'default',true);
-      monitor(.92,.60,.69,3.10,4,'game',true);
+      monitor(.92,.60,.69,3.10,4,'youtube',true);
     }else{
       monitor(1.24,.75,-.40,2.44,0);
       if(style.monitor.length===2)monitor(.81,.57,.85,2.31,1);
