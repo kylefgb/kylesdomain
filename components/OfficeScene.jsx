@@ -23,17 +23,17 @@ function buildOffice(scene){
   const mats=new Map(),geometryCache=new Map();
   const mat=(color,emissive=0)=>{const key=color+':'+emissive;if(!mats.has(key))mats.set(key,new THREE.MeshStandardMaterial({color,roughness:.75,metalness:0,emissive,emissiveIntensity:emissive?.22:0}));return mats.get(key);};
   const box=(parent,w,h,d,x,y,z,color,opts={})=>{
-    const soft=opts.round!==false&&w>=.12&&h>=.14&&d>=.12&&Math.max(w,h,d)<=4.4;
+    const soft=opts.round!==false&&w>=.22&&h>=.22&&d>=.22&&Math.max(w,h,d)<=4.4;
     const radius=soft?Math.min(.075,w*.20,h*.22,d*.20):0,key=[w,h,d,radius].join(':');
     if(!geometryCache.has(key))geometryCache.set(key,soft?new RoundedBoxGeometry(w,h,d,1,radius):new THREE.BoxGeometry(w,h,d));
     const mesh=new THREE.Mesh(geometryCache.get(key),opts.material||mat(color,opts.emissive));
     mesh.position.set(x,y,z);mesh.castShadow=opts.shadow!==false;mesh.receiveShadow=opts.receive!==false;parent.add(mesh);return mesh;
   };
   const cylinder=(parent,top,bottom,height,x,y,z,color,radial=12)=>{
-    const m=new THREE.Mesh(new THREE.CylinderGeometry(top,bottom,height,radial),mat(color));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+    const key=["c",top,bottom,height,radial].join(":");if(!geometryCache.has(key))geometryCache.set(key,new THREE.CylinderGeometry(top,bottom,height,radial));const m=new THREE.Mesh(geometryCache.get(key),mat(color));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
   };
   const sphere=(parent,r,x,y,z,color,sx=1,sy=1,sz=1,segments=10)=>{
-    const m=new THREE.Mesh(new THREE.SphereGeometry(r,segments,6),mat(color));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;parent.add(m);return m;
+    const key=["s",r,segments].join(":");if(!geometryCache.has(key))geometryCache.set(key,new THREE.SphereGeometry(r,segments,6));const m=new THREE.Mesh(geometryCache.get(key),mat(color));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;parent.add(m);return m;
   };
   const group=(p,x=0,y=0,z=0)=>{const g=new THREE.Group();g.position.set(x,y,z);p.add(g);return g};
   const room=group(scene),lights=[];
@@ -494,9 +494,18 @@ function buildOffice(scene){
   const vbook=group(vb,0,1.22,-.45);box(vbook,.50,.065,.32,0,0,0,0x74978a);box(vbook,.47,.025,.29,0,.044,0,0xf3eed8);vbook.visible=false;
   const visitor={g:vg,body:vb,arms:va,legs:vl,mug:vmug,snack:vsnack,paper:vpaper,can:vcan,book:vbook};
   const visitorFixtures={fridge,trash,coffee,water,books:shelf,tv,sofa,...Object.fromEntries(visitorMeetingChairs.map((chair,i)=>["chair"+i,chair])),...Object.fromEntries(plants.flatMap((plant,i)=>plant?[['plant'+i,plant]]:[]))};Object.entries(visitorFixtures).forEach(([id,g])=>g.traverse(o=>{if(o.isMesh)o.userData.visitorFixture=id;}));
-  const wallBack=room.children.filter(o=>o.position.z < -7.30&&o.position.y>=.18);
-  const wallLeft=room.children.filter(o=>o.position.x < -10.60&&o.position.y>=.18);
-  return {people,visitor,visitorFixtures,sky,cityPortal,room,loungeShade,lights,shades,hourHand,minuteHand,secondHand,wallBack,wallLeft,southWall,eastWall,wallDisplays,morningPatches,portraitMaterials,portraitLights,fridge,fridgeDoor,steam,waterFlow,trash,trashLid,tvCanvas,tvTex,tvLight};
+  let wallBack=room.children.filter(o=>o.position.z < -7.30&&o.position.y>=.18);
+  let wallLeft=room.children.filter(o=>o.position.x < -10.60&&o.position.y>=.18);
+  // Batch only direct static architectural meshes; keep movable fixtures, characters and mapped materials separate.
+  const backSet=new Set(wallBack),leftSet=new Set(wallLeft),buckets=new Map();let staticSaved=0;
+  for(const m of [...room.children]){if(!m.isMesh||m.isInstancedMesh||!m.visible||m.userData.visitorFixture||Array.isArray(m.material)||m.material.transparent||m.material.map||m.material.emissiveMap)continue;
+    const cut=leftSet.has(m)?'left':backSet.has(m)?'back':'fixed';const key=[m.geometry.uuid,m.material.uuid,m.castShadow,m.receiveShadow,cut].join('|');if(!buckets.has(key))buckets.set(key,{cut,list:[]});buckets.get(key).list.push(m);}
+  const removed=new Set(),backBatches=[],leftBatches=[];
+  for(const {cut,list} of buckets.values()){if(list.length<3)continue;const first=list[0],batch=new THREE.InstancedMesh(first.geometry,first.material,list.length);batch.name='Static architecture '+cut;batch.castShadow=first.castShadow;batch.receiveShadow=first.receiveShadow;
+    list.forEach((m,i)=>{m.updateMatrix();batch.setMatrixAt(i,m.matrix);removed.add(m);room.remove(m);});batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();room.add(batch);staticSaved+=list.length-1;if(cut==='back')backBatches.push(batch);if(cut==='left')leftBatches.push(batch);}
+  wallBack=wallBack.filter(m=>!removed.has(m)).concat(backBatches);wallLeft=wallLeft.filter(m=>!removed.has(m)).concat(leftBatches);
+
+  return {staticSaved,people,visitor,visitorFixtures,sky,cityPortal,room,loungeShade,lights,shades,hourHand,minuteHand,secondHand,wallBack,wallLeft,southWall,eastWall,wallDisplays,morningPatches,portraitMaterials,portraitLights,fridge,fridgeDoor,steam,waterFlow,trash,trashLid,tvCanvas,tvTex,tvLight};
 }
 
 export default function OfficeScene({agents,connection,selected,onSelect,dark,command,meeting,visitorMode,visitorCommand,visitorHeld}){
@@ -513,14 +522,14 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
       const cameraPosition=new THREE.Vector3(27,29,31);
       camera=new THREE.OrthographicCamera(-15,15,12,-12,.1,150);
       renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.7));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;el.prepend(renderer.domElement);
+      const maxDpr=Math.min(window.devicePixelRatio||1,1.35);let renderDpr=maxDpr;renderer.setPixelRatio(renderDpr);renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;el.prepend(renderer.domElement);
       camera.position.copy(cameraPosition);camera.lookAt(0,1.5,0);
       controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1.7,0);controls.enableDamping=true;controls.dampingFactor=.065;controls.minZoom=.64;controls.maxZoom=2.1;controls.minPolarAngle=.38;controls.maxPolarAngle=1.20;controls.minAzimuthAngle=-Infinity;controls.maxAzimuthAngle=Infinity;controls.enablePan=true;controls.screenSpacePanning=true;controls.update();
       ambient=new THREE.HemisphereLight(0xffd6a1,0xaa947a,1.4);scene.add(ambient);
-      sun=new THREE.DirectionalLight(0xffc783,3.0);sun.position.set(8,18,-13);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-18;sun.shadow.camera.right=18;sun.shadow.camera.top=16;sun.shadow.camera.bottom=-16;sun.shadow.camera.near=.5;sun.shadow.camera.far=65;sun.shadow.bias=-.0006;sun.shadow.normalBias=.04;scene.add(sun);
+      sun=new THREE.DirectionalLight(0xffc783,3.0);sun.position.set(8,18,-13);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-18;sun.shadow.camera.right=18;sun.shadow.camera.top=16;sun.shadow.camera.bottom=-16;sun.shadow.camera.near=.5;sun.shadow.camera.far=65;sun.shadow.bias=-.0006;sun.shadow.normalBias=.04;scene.add(sun);
       fill=new THREE.DirectionalLight(0xc5dfeb,.65);fill.position.set(14,8,-5);scene.add(fill);
       sceneData=buildOffice(scene);
-      const resize=()=>{let w=Math.max(el.clientWidth,1),h=Math.max(el.clientHeight,1);let aspect=w/h;let vertical= Math.max(23.3,32.4/aspect);camera.left=-vertical*aspect/2;camera.right=vertical*aspect/2;camera.top=vertical/2;camera.bottom=-vertical/2;camera.updateProjectionMatrix();renderer.setSize(w,h,false);};
+      let hostW=1,hostH=1;const resize=()=>{let w=Math.max(el.clientWidth,1),h=Math.max(el.clientHeight,1);hostW=w;hostH=h;let aspect=w/h;let vertical= Math.max(23.3,32.4/aspect);camera.left=-vertical*aspect/2;camera.right=vertical*aspect/2;camera.top=vertical/2;camera.bottom=-vertical/2;camera.updateProjectionMatrix();renderer.setSize(w,h,false);};
       observer=new ResizeObserver(resize);observer.observe(el);resize();
       const pointer=new THREE.Vector2(),ray=new THREE.Raycaster();let manualFridge=false,manualTrash=false;const visitorState={};const floorPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-.16);
       const onDown=e=>{down=[e.clientX,e.clientY]};
@@ -530,23 +539,27 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
       renderer.domElement.addEventListener('pointerdown',onDown);renderer.domElement.addEventListener('pointerup',onUp);
       world.current={camera,controls,reset:()=>{camera.position.copy(cameraPosition);camera.zoom=1;controls.target.set(0,1.7,0);camera.updateProjectionMatrix();controls.update();},renderer};
       const v=new THREE.Vector3(), breaks=new Map(), socialState={}, meetingState={}, loungeState={}, deskPowers=TEAM.map(()=>({})), paths=sceneData.people.map(()=>({})), lastFrame={t:0};
+      let lastShadow=-Infinity,shadowDark=null,shadowCut=null,perfAt=0,frameSum=0,frameCount=0;renderer.domElement.dataset.staticDrawsSaved=String(sceneData.staticSaved||0);
+      const colorDay=new THREE.Color(0xe2c8a6),colorNight=new THREE.Color(0x162831),sunDay=new THREE.Color(0xffc783),sunNight=new THREE.Color(0x8aa8cc),ambDay=new THREE.Color(0xffd6a1),ambNight=new THREE.Color(0x7595b4);
+      const footScratch=new THREE.Vector3(),destination=new THREE.Vector3(),elbowScratch=new THREE.Vector3(),segmentScratch=new THREE.Vector3(),axisY=new THREE.Vector3(0,1,0),inverseBody=new THREE.Matrix4();let clockSecond=-1,boardMinute=-1,boardAgents=null,boardConnection='',boardStamp='';
+      const putLabel=(label,point)=>{const transform=`translate3d(${((point.x*.5+.5)*hostW).toFixed(1)}px,${((-point.y*.5+.5)*hostH).toFixed(1)}px,0) translate(-50%,-50%)`;if(label.style.transform!==transform)label.style.transform=transform;const visible=point.z<1&&Math.abs(point.x)<1.1&&Math.abs(point.y)<1.1?'visible':'hidden';if(label.style.visibility!==visible)label.style.visibility=visible;};
       const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
       function draw(ms){
         if(disposed)return;frame=requestAnimationFrame(draw);const t=ms*.001;const elapsed=lastFrame.t?Math.max(0,t-lastFrame.t):.016;const dt=Math.min(.06,elapsed),visitorDt=Math.min(.20,elapsed);lastFrame.t=t;
         const {agents,connection,selected,dark,meeting,visitorMode,visitorCommand,visitorHeld}=latest.current;
         const live=connection==='live';
-        const dayTint=new THREE.Color(dark?0x162831:0xe2c8a6);
+        const dayTint=dark?colorNight:colorDay;
         scene.background.copy(dayTint);scene.fog.color.copy(scene.background);
         ambient.intensity=dark?.43:1.35;
         sun.intensity=dark?.17:2.55;
-        sun.color.lerp(new THREE.Color(dark?0x8aa8cc:0xffc783),.075);
+        sun.color.lerp(dark?sunNight:sunDay,.075);
         sceneData.morningPatches.visible=!dark;
 
         fill.intensity=dark?.20:.38;
-        ambient.color.lerp(new THREE.Color(dark?0x7595b4:0xffd6a1),.075);
+        ambient.color.lerp(dark?ambNight:ambDay,.075);
         for(const {light,power} of sceneData.lights)light.intensity=dark?power:0;
         for(const mat of sceneData.shades)mat.emissiveIntensity=dark?.85:.02;
-        const clock=manilaClock();sceneData.hourHand.rotation.y=-clock.hour*Math.PI/180;sceneData.minuteHand.rotation.y=-clock.minute*Math.PI/180;sceneData.secondHand.rotation.y=-clock.second*Math.PI/180;
+        const sec=Math.floor(Date.now()/1000);if(sec!==clockSecond){clockSecond=sec;const clock=manilaClock(sec*1000);sceneData.hourHand.rotation.y=-clock.hour*Math.PI/180;sceneData.minuteHand.rotation.y=-clock.minute*Math.PI/180;sceneData.secondHand.rotation.y=-clock.second*Math.PI/180;}
         controls.update();camera.updateMatrixWorld();
         if(camera.position.z>=-1)sceneData.cityPortal.update(renderer,camera,dark);
         for(const o of sceneData.wallBack)o.visible=camera.position.z>=-1;
@@ -554,7 +567,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         sceneData.southWall.visible=camera.position.z<-1;sceneData.eastWall.visible=camera.position.x<-1;
         for(const mat of sceneData.portraitMaterials)mat.emissiveIntensity=dark && sceneData.eastWall.visible ? .12 : 0;
         for(const lamp of sceneData.portraitLights)lamp.intensity=dark && sceneData.eastWall.visible ? 7.5 : 0;
-        const boardStamp=connection+'|'+Math.floor(Date.now()/60000)+'|'+agents.map(a=>[a.agent_id,a.status,a.stage,a.task_label,a.updated_at].join(':')).join('|');
+        const minute=Math.floor(Date.now()/60000);if(agents!==boardAgents||connection!==boardConnection||minute!==boardMinute){boardAgents=agents;boardConnection=connection;boardMinute=minute;boardStamp=connection+'|'+minute+'|'+agents.map(a=>[a.agent_id,a.status,a.stage,a.task_label,a.updated_at].join(':')).join('|');}
         for(const board of sceneData.wallDisplays)if(board.parent.visible&&board.last!==boardStamp){drawWallDashboard(board.canvas,board.kind,agents,connection);board.texture.needsUpdate=true;board.last=boardStamp;}
         const blend=1-Math.exp(-dt*6);
         const availableFlags=sceneData.people.map(p=>live&&!reduced.matches&&isAvailable(agents.find(a=>a.agent_id===p.team.agent_id)?.status));
@@ -579,8 +592,8 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
           vp.mug.visible=drinking;vp.snack.visible=action==='fridge';vp.paper.visible=action==='trash';vp.can.visible=!!watering;vp.book.visible=action==='books';
           if(action){const sip=.5+.5*Math.sin(t*2.6);vp.arms.forEach(({arm,fore},j)=>{if(drinking||action==='fridge'){arm.rotation.x=j===1?.75+.45*sip:.20;fore.rotation.x=j===1?.50+.85*sip:.20;}else if(action==='books'){arm.rotation.x=.85;fore.rotation.x=.65;}else if(action==='trash'||watering){arm.rotation.x=j===1?.82+.25*Math.sin(t*2):.15;fore.rotation.x=.55;}});}
           vp.legs.forEach(({leg,shin},j)=>{const step=Math.sin(stride+j*Math.PI);leg.rotation.x=visitorNav.moving?step*.60:1.44*sit;shin.rotation.x=visitorNav.moving?-Math.max(0,-step)*.8:-1.44*sit;});
-          vp.g.updateMatrixWorld(true);let low=Infinity;for(const {shin} of vp.legs){const foot=shin.localToWorld(new THREE.Vector3(0,-.44,-.09));low=Math.min(low,foot.y);}if(sit===0)vp.body.position.y+=THREE.MathUtils.clamp(.163-low,-.16,.16);
-          vp.g.updateMatrixWorld(true);if(visitorTag.current){v.set(0,2.39,0).applyMatrix4(vp.g.matrixWorld).project(camera);visitorTag.current.style.left=((v.x*.5+.5)*100)+'%';visitorTag.current.style.top=((-v.y*.5+.5)*100)+'%';visitorTag.current.style.visibility=v.z<1?'visible':'hidden';visitorTag.current.textContent=visitorNav.wave?'Visitor · Waving to '+visitorNav.waveName:visitorNav.actionLabel?'Visitor · '+visitorNav.actionLabel:'Visitor';}
+          let low=Infinity;for(const {shin} of vp.legs){const foot=shin.localToWorld(footScratch.set(0,-.44,-.09));low=Math.min(low,foot.y);}if(sit===0)vp.body.position.y+=THREE.MathUtils.clamp(.163-low,-.16,.16);
+          vp.g.updateWorldMatrix(true,false);if(visitorTag.current){v.set(0,2.39,0).applyMatrix4(vp.g.matrixWorld).project(camera);putLabel(visitorTag.current,v);const caption=visitorNav.wave?'Visitor · Waving to '+visitorNav.waveName:visitorNav.actionLabel?'Visitor · '+visitorNav.actionLabel:'Visitor';if(visitorTag.current.textContent!==caption)visitorTag.current.textContent=caption;}
         }else if(visitorTag.current)visitorTag.current.style.visibility='hidden';
         let autoFridge=visitorNav?.action==='fridge',autoTrash=visitorNav?.action==='trash',coffeeActive=visitorNav?.action==='coffee',waterActive=visitorNav?.action==='water',gameMode=visitorNav?.action==='tv'?'Rally':null,gameElapsed=visitorNav?.action==='tv'?visitorNav.actionTime:0;
         for(let i=0;i<sceneData.people.length;i++){
@@ -631,20 +644,19 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
             arm.rotation.z=THREE.MathUtils.lerp(arm.rotation.z,deskIdle.kind==='stretch'?(j===0?-1:1)*deskIdle.amount*.48:0,blend);
             arm.rotation.x=THREE.MathUtils.lerp(arm.rotation.x,targetX,blend);fore.rotation.x=THREE.MathUtils.lerp(fore.rotation.x,targetFore,blend);
           });
-          const reaching=workingAtDesk&&sitting&&!walking;
-          p.g.updateMatrixWorld(true);
+          const reaching=workingAtDesk&&sitting&&!walking;if(reaching){p.body.updateWorldMatrix(true,false);inverseBody.copy(p.body.matrixWorld).invert();}
           p.workArms.forEach(({upper,lower,hand,sign},j)=>{
             upper.visible=lower.visible=hand.visible=reaching;p.arms[j].arm.visible=!reaching;
             if(!reaching)return;
             const mouse=j===1&&Math.sin(t*.65)>.1,keyX=mouse?.68:j===0?-.42:.12,keyZ=mouse?.58:.58;
-            const destination=p.body.worldToLocal(new THREE.Vector3(p.home[0]+keyX,1.83+(reduced.matches?0:Math.max(0,Math.sin(t*13+j*2))*.025),p.home[1]+keyZ));
-            const shoulder=p.arms[j].arm.position.clone(),elbow=shoulder.clone().lerp(destination,.47);elbow.y-=.10;elbow.x+=sign*.10;
-            const segment=(mesh,a,b)=>{const delta=b.clone().sub(a);mesh.position.copy(a).lerp(b,.5);mesh.scale.y=Math.max(.06,delta.length());mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());};
+            destination.set(p.home[0]+keyX,1.83+(reduced.matches?0:Math.max(0,Math.sin(t*13+j*2))*.025),p.home[1]+keyZ).applyMatrix4(inverseBody);
+            const shoulder=p.arms[j].arm.position,elbow=elbowScratch.copy(shoulder).lerp(destination,.47);elbow.y-=.10;elbow.x+=sign*.10;
+            const segment=(mesh,a,b)=>{const delta=segmentScratch.copy(b).sub(a);mesh.position.copy(a).lerp(b,.5);mesh.scale.y=Math.max(.06,delta.length());mesh.quaternion.setFromUnitVectors(axisY,delta.normalize());};
             segment(upper,shoulder,elbow);segment(lower,elbow,destination);hand.position.copy(destination);
           });
           p.legs.forEach(({leg,shin},j)=>{const stride=Math.sin(gait+j*Math.PI);leg.rotation.x=THREE.MathUtils.lerp(leg.rotation.x,sitting?1.44:walking?stride*.64:0,blend);shin.rotation.x=THREE.MathUtils.lerp(shin.rotation.x,sitting?-1.44:walking?-Math.max(0,-stride)*.84:0,blend);});
           // Ground-contact IK correction: lowest shoe touches the room floor on every standing frame.
-          if(!sitting&&!napping){p.g.updateMatrixWorld(true);let low=Infinity;for(const {shin} of p.legs){const foot=shin.localToWorld(new THREE.Vector3(0,-.44,-.09));low=Math.min(low,foot.y);}p.body.position.y+=THREE.MathUtils.clamp(.163-low,-.16,.16);}
+          if(!sitting&&!napping){let low=Infinity;for(const {shin} of p.legs){const foot=shin.localToWorld(footScratch.set(0,-.44,-.09));low=Math.min(low,foot.y);}p.body.position.y+=THREE.MathUtils.clamp(.163-low,-.16,.16);}
           p.snack.visible=interacting&&(activity==='snack'||activity==='fridge');p.can.visible=interacting&&activity==='plant';
           p.mug.visible=interacting&&['coffee','water'].includes(activity);
           p.phone.visible=deskIdle.kind==='phone';p.controller.visible=interacting&&activity==='game';p.paper.visible=interacting&&activity==='trash'&&phase.elapsed<15;if(interacting&&activity==='trash')autoTrash=true;if(interacting&&phase.game){gameMode=phase.gameKind;gameElapsed=phase.elapsed;}p.droplets.visible=interacting&&activity==='plant'&&Math.sin(t*2)>0;
@@ -655,9 +667,9 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
           p.ring.material.opacity=napping?0:selected===p.team.agent_id ? .90 : working ? .45 : 0;
           const monitorOn=deskMonitorPower(deskPowers[i],i,status,atDesk);
           p.desk.monitorLight.intensity=dark&&monitorOn?(isBusy(status)?4.7:isAvailable(status)?2.5:0):0;
-          p.desk.displays.forEach(display=>{const step=reduced.matches?0:Math.floor(t*3);const stamp=monitorOn?status+':'+step:'off';if(stamp!==display.last){if(!monitorOn)drawPoweredOff(display.canvas);else if(display.mode==="game")drawGameScreen(display.canvas,["Rally","Puzzle duel","Star arcade","Table tennis"][Math.floor(t/18)%4],step/3,true);else if(display.mode==="portrait")drawPortraitScreen(display.canvas,status,step/3);else drawScreen(display.canvas,i,display.j,status,step/3);display.texture.needsUpdate=true;display.last=stamp;}});
+          p.desk.displays.forEach(display=>{const fps=display.mode==='youtube'?4:2,animated=isBusy(status)||isAvailable(status);const step=reduced.matches||!animated?0:Math.floor(t*fps);const stamp=monitorOn?status+':'+step:'off';if(stamp!==display.last){if(!monitorOn)drawPoweredOff(display.canvas);else if(display.mode==="game")drawGameScreen(display.canvas,["Rally","Puzzle duel","Star arcade","Table tennis"][Math.floor(t/18)%4],step/fps,true);else if(display.mode==="portrait")drawPortraitScreen(display.canvas,status,step/fps);else drawScreen(display.canvas,i,display.j,status,step/fps);display.texture.needsUpdate=true;display.last=stamp;}});
           const label=tags.current[p.team.agent_id];
-          if(label){const speech=label.querySelector('.scene-speech');const line=interacting?(phase.social?phase.line:(phase.elapsed%11<5?act.line:"")):"";if(speech){speech.textContent=line||"";speech.hidden=!line;}p.g.updateMatrixWorld();v.set(0,napping?.83:2.62+p.body.position.y,napping?.6:0).applyMatrix4(p.g.matrixWorld).project(camera);label.style.left=((v.x*.5+.5)*100)+'%';label.style.top=((-v.y*.5+.5)*100)+'%';label.style.visibility=v.z<1&&v.x>-1.1&&v.x<1.1&&v.y>-1.1&&v.y<1.1?'visible':'hidden';}
+          if(label){const speech=label.querySelector('.scene-speech');const line=interacting?(phase.social?phase.line:(phase.elapsed%11<5?act.line:"")):"";if(speech){if(speech.textContent!==(line||""))speech.textContent=line||"";if(speech.hidden!==!line)speech.hidden=!line;}p.g.updateWorldMatrix(true,false);v.set(0,napping?.83:2.62+p.body.position.y,napping?.6:0).applyMatrix4(p.g.matrixWorld).project(camera);putLabel(label,v);}
         }
         sceneData.steam.visible=coffeeActive&&!reduced.matches;sceneData.waterFlow.visible=waterActive&&!reduced.matches;
         if(coffeeActive){sceneData.steam.children.forEach((p,j)=>{const q=(t*.60+j*.26)%1;p.position.y=.08+q*.44;p.position.x=Math.sin(t*.8+j)*.035;p.scale.setScalar(.6+q*.8);p.material.opacity=(1-q)*.32;});}
@@ -666,7 +678,13 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         sceneData.tvLight.intensity=dark&&loungeState.power?5:0;
         sceneData.trashLid.rotation.x=THREE.MathUtils.lerp(sceneData.trashLid.rotation.x,(manualTrash||autoTrash)?-1.22:0,blend);
         sceneData.fridgeDoor.rotation.y=THREE.MathUtils.lerp(sceneData.fridgeDoor.rotation.y,(manualFridge||autoFridge)?1.33:0,blend);
+        // Shadows need not be recalculated sixty times per second.
+        const cut=(camera.position.z>=-1?'b':'s')+(camera.position.x>=-1?'l':'e');if(t-lastShadow>=.10||shadowDark!==dark||shadowCut!==cut){renderer.shadowMap.needsUpdate=true;lastShadow=t;shadowDark=dark;shadowCut=cut;}
+        for(const {light} of sceneData.lights)light.visible=dark&&light.intensity>.01;
+        sceneData.tvLight.visible=sceneData.tvLight.intensity>.01;
         renderer.render(scene,camera);
+        if(elapsed>0&&elapsed<.7){frameSum+=elapsed;frameCount++;}if(t-perfAt>2&&frameCount>5){const ms=1000*frameSum/frameCount;renderer.domElement.dataset.frameMs=ms.toFixed(1);renderer.domElement.dataset.renderCalls=String(renderer.info.render.calls);if(ms>35&&renderDpr>.78){renderDpr=Math.max(.78,renderDpr*.85);renderer.setPixelRatio(renderDpr);}else if(ms<22&&renderDpr<maxDpr){renderDpr=Math.min(maxDpr,renderDpr*1.08);renderer.setPixelRatio(renderDpr);}perfAt=t;frameSum=0;frameCount=0;}
+
       }
       frame=requestAnimationFrame(draw);
       return ()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();renderer.domElement.removeEventListener('webglcontextlost',onContextLost);renderer.domElement.removeEventListener('pointerdown',onDown);renderer.domElement.removeEventListener('pointerup',onUp);controls.dispose();scene.traverse(o=>{if(o.isMesh){o.geometry?.dispose();if(o.material?.map&&o.material.map!==sceneData?.cityPortal?.texture)o.material.map.dispose();o.material?.dispose();}});sceneData?.cityPortal?.dispose();renderer.dispose();renderer.domElement.remove();world.current=null;};

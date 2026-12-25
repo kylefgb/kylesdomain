@@ -1,7 +1,7 @@
 export const TEAM = [
   {agent_id:'jonatan',display_name:'Jonatan',gender:'Male',style:'executive',role:'Office manager',theme:'#dfad7c',job:'Coordinates the team',spot:'lounge'},
   {agent_id:'official',display_name:'Atlas',gender:'Male',style:'swept',role:'Official sources',theme:'#63a6a4',job:'Verifies first-party information',spot:'coffee'},
-  {agent_id:'social',display_name:'Mira',gender:'Female',style:'bob',role:'Social updates',theme:'#cb86a2',job:'Tracks public announcements',spot:'water'},
+  {agent_id:'social',display_name:'Mira',gender:'Female',style:'bob',role:'Email management',theme:'#cb86a2',job:'Reviews and prioritizes incoming email',spot:'water'},
   {agent_id:'compare',display_name:'Compass',gender:'Male',style:'quiff',role:'Pamasahe research',theme:'#e8b66d',job:'Researches and verifies Pamasahe routes',spot:'books'},
   {agent_id:'plan',display_name:'Nova',gender:'Female',style:'ponytail',role:'Pamasahe QA and publishing',theme:'#8eb1db',job:'Checks and publishes route updates',spot:'table'},
   {agent_id:'qa',display_name:'Sage',gender:'Female',style:'bun',role:'Pamasahe route editing',theme:'#9fac7f',job:'Edits Pamasahe schedules and fares',spot:'plant'}
