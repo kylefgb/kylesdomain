@@ -379,7 +379,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         if(disposed)return;frame=requestAnimationFrame(draw);const t=ms*.001;const dt=lastFrame.t?Math.min(.06,t-lastFrame.t):.016;lastFrame.t=t;
         const {agents,connection,selected,dark}=latest.current;
         const live=connection==='live';
-        const dayTint=new THREE.Color(dark?0x162831:0xf8ead2);
+        const dayTint=new THREE.Color(dark?0x162831:0xe2c8a6);
         scene.background.copy(dayTint);scene.fog.color.copy(scene.background);
         ambient.intensity=dark?.27:1.35;
         sun.intensity=dark?.13:2.55;

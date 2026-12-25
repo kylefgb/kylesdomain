@@ -110,3 +110,5 @@ html,body{height:100%;margin:0;overflow:hidden;background:#f7faf8}
 /* Visibly warm daylight, independent of the existing night lighting. */
 .immersive-office.day,.immersive-office.day .fallback-office{background:#f8ead2}
 .fallback-morning{filter:sepia(.20) saturate(1.10)}
+
+.immersive-office.day,.immersive-office.day .fallback-office{background:#e2c8a6}
