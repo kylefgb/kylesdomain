@@ -15,7 +15,7 @@ const ACTIVITIES=[
   {position:[-8.7,-1.5],rotation:Math.PI/2,kind:'coffee'},
   {position:[-8.8,3.15],rotation:Math.PI/2,kind:'water'},
   {position:BREAK_SPOTS[3],rotation:-Math.PI/2,kind:'books'},
-  {position:[1.55,5.1],rotation:-Math.PI/2,kind:'books'},
+  {position:[4.45,4.90],rotation:-Math.PI/2,kind:'books'},
   {position:[7.4,5.85],rotation:-Math.PI/2,kind:'plant'}
 ];
 function buildOffice(scene){
@@ -256,22 +256,22 @@ function buildOffice(scene){
   const streamMat=new THREE.MeshBasicMaterial({color:0xb4e6f3,transparent:true,opacity:.68});
   const flow=new THREE.Mesh(new THREE.CylinderGeometry(.018,.025,.32,8),streamMat);flow.position.y=-.14;waterFlow.add(flow);
   // Lounge area: rug, sofa facing desk, round coffee table, pouf, lamp.
-  box(room,7.7,.055,4.7,3.65,.18,5.20,0x849d83);
-  box(room,7.4,.065,4.4,3.65,.19,5.20,0x9caf91);
-  for(let j=0;j<7;j++){box(room,.06,.023,4.17,0.45+j, .232,5.20,0xcbd2ae,{shadow:false})}
-  const sofa=group(room,3.65,0,7.0);sofa.rotation.y=Math.PI;
+  box(room,7.7,.055,4.7,1.45,.18,5.20,0x849d83);
+  box(room,7.4,.065,4.4,1.45,.19,5.20,0x9caf91);
+  for(let j=0;j<7;j++){box(room,.06,.023,4.17,-1.75+j, .232,5.20,0xcbd2ae,{shadow:false})}
+  const sofa=group(room,1.45,0,7.0);sofa.rotation.y=Math.PI;
   box(sofa,3.5,.50,1.15,0,.64,0,C.green);box(sofa,3.5,.81,.25,0,1.05,-.49,0x416c59);
   for(let j=-1;j<=1;j++)box(sofa,1.02,.25,.82,j*1.09,.98,.05,0x648b70);
   for(let j of [-1,1]){box(sofa,.30,.57,1.15,j*1.7,.88,0,0x4a725c);box(sofa,.25,.09,1.03,j*1.7,1.18,0,0x729178);for(let k of [-.43,.43])box(sofa,.12,.30,.12,j*1.5,.28,k,C.darkWood);}
   for(let j of [-1,1]){const cushion=box(sofa,.55,.48,.15,j*.83,1.27,-.27,j===1?0xc9a178:0xe0cc9a);cushion.rotation.z=j*.13;}
-  cylinder(room,.95,.95,.10,3.65,.85,4.65,0xc29c5f,24);cylinder(room,.13,.25,.59,3.65,.50,4.65,C.darkWood);cylinder(room,.39,.43,.08,3.65,.19,4.65,C.darkWood);
+  cylinder(room,.95,.95,.10,1.45,.85,4.65,0xc29c5f,24);cylinder(room,.13,.25,.59,1.45,.50,4.65,C.darkWood);cylinder(room,.39,.43,.08,1.45,.19,4.65,C.darkWood);
   // Book on table and mug.
-  box(room,.55,.08,.35,3.5,.96,4.5,0xb47d66).rotation.y=.35;cylinder(room,.105,.08,.15,4.12,.99,4.60,0xf5e8cd);
-  cylinder(room,.54,.48,.43,1.4,.41,6.1,0xd4b979,16);
+  box(room,.55,.08,.35,1.30,.96,4.5,0xb47d66).rotation.y=.35;cylinder(room,.105,.08,.15,1.92,.99,4.60,0xf5e8cd);
+  cylinder(room,.54,.48,.43,-.8,.41,6.1,0xd4b979,16);
   // Standing lamp.
-  cylinder(room,.37,.42,.08,5.95,.22,6.75,C.darkWood);cylinder(room,.045,.05,2.20,5.95,1.33,6.75,0x635d46);
-  const loungeShade=cylinder(room,.22,.48,.51,5.95,2.43,6.75,0xe8d8a5);loungeShade.material=lampShade(0xe8d8a5,0xffcd87);shades.push(loungeShade.material);
-  softLight(room,0xffd29c,5.95,2.20,6.75,11,5.5);
+  cylinder(room,.37,.42,.08,3.75,.22,6.75,C.darkWood);cylinder(room,.045,.05,2.20,3.75,1.33,6.75,0x635d46);
+  const loungeShade=cylinder(room,.22,.48,.51,3.75,2.43,6.75,0xe8d8a5);loungeShade.material=lampShade(0xe8d8a5,0xffcd87);shades.push(loungeShade.material);
+  softLight(room,0xffd29c,3.75,2.20,6.75,11,5.5);
   softLight(room,0xffdfb0,-6.5,4.1,3.45,19,8);
   const tv=group(room,TV_POSITION[0],.15,TV_POSITION[1]);
   box(tv,3.02,.59,.47,0,.33,0,0x687d74);box(tv,3.05,.08,.49,0,.67,0,0xd4c7a7);

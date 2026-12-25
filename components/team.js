@@ -46,10 +46,10 @@ export function manilaClock(timestamp=Date.now()){
   const d=new Date(timestamp+8*3600000),h=d.getUTCHours(),m=d.getUTCMinutes(),sec=d.getUTCSeconds();
   return {hour:(h%12+m/60+sec/3600)*30,minute:(m+sec/60)*6,second:sec*6,h,m};
 }
-export const GAME_SEATS=[[2.62,6.95],[4.68,6.95]];
+export const GAME_SEATS=[[.42,6.95],[2.48,6.95]];
 export const GAME_KINDS=['Rally','Puzzle duel','Star arcade','Table tennis'];
 export const TRASH_SPOT=[-8.85,-3.70];
-export const TV_POSITION=[3.65,3.24];
+export const TV_POSITION=[1.45,3.24];
 const near=(a,b)=>a&&b&&Math.hypot(a[0]-b[0],a[1]-b[1])<.12;
 export function socialVisit(t,available,breaks,state,idle=available,positions=[]){
   if(!state.initialized){state.initialized=true;state.next=t+13;state.visit=null;state.round=0;state.gameNext=t+20;state.gameRound=0;state.game=null;}
@@ -138,7 +138,7 @@ export const DESK_POSITIONS=[[4.45,.05],[8.70,4.65],[.20,-4.9],[8.70,-4.9],[4.45
 export const NAP_SPOT=[-1.55,5.3];
 export const isSofaSeat=p=>[BREAK_SPOTS[0],...GAME_SEATS].some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<.12);
 export const monitorYaw=(i,dx)=>i===0?Math.atan2(-dx,1.94):0;
-export const BREAK_SPOTS=[[3.65,6.95],[-8.7,-1.5],[-8.8,3.15],[-7.1,-5.63],[1.55,5.1],[-1.3,-2.1]];
+export const BREAK_SPOTS=[[1.45,6.95],[-8.7,-1.5],[-8.8,3.15],[-7.1,-5.63],[4.45,4.90],[-1.3,-2.1]];
 export const KITCHEN_SPOTS=[[-8.65,.32],[-8.65,1.50]];
 export function breakActivity(i,phase){
   if(i===4&&phase.nap)return {kind:"nap",position:NAP_SPOT,rotation:0,line:""};
@@ -153,12 +153,12 @@ const rect=(x,z,w,d)=>[x-w/2,z-d/2,x+w/2,z+d/2];
 const furnishing=[
   ...DESK_POSITIONS.map(([x,z],i)=>rect(x,z,DESK_STYLES[i].width,1.55)),
   rect(-10.35,-1.5,1.1,2.45),rect(-10.28,-3.70,.62,.62),rect(...TV_POSITION,3.02,.48),rect(-10.3,.77,1.15,1.94),rect(-10.32,4.87,1.13,1.22),rect(-10.2,3.1,.9,.9),
-  rect(-7.1,-7.15,2.9,1.0),rect(3.65,7,3.65,1.22),
+  rect(-7.1,-7.15,2.9,1.0),rect(1.45,7,3.65,1.22),
   ...GLASS_SECTIONS.map(([z,d])=>rect(PARTITION_X,z,.16,d)),
   rect(MEETING_TABLE.x,MEETING_TABLE.z,MEETING_TABLE.w,MEETING_TABLE.d),
   ...MEETING_CHAIRS.map(([x,z])=>rect(x,z,.87,.92)),
-  rect(3.65,4.65,1.9,1.9),rect(1.4,6.1,1.1,1.1),
-  rect(5.95,6.75,.86,.86),rect(6.45,7.25,.7,.7),
+  rect(1.45,4.65,1.9,1.9),rect(-.8,6.1,1.1,1.1),
+  rect(3.75,6.75,.86,.86),rect(4.25,7.25,.7,.7),
   ...[[-10,-6.9],[10.2,-6.7],[-1.3,-3.2],[-10,6.75]].map(([x,z])=>rect(x,z,.9,.9))
 ];
 const chairs=HOME_SEATS.map(([x,z])=>rect(x,z,1.02,.90));
@@ -181,7 +181,7 @@ const lineClear=(a,b,i)=>{
   return true;
 };
 // Sofa entry is approached from the unobstructed front; only the assigned seat is a permitted endpoint.
-const sofaSeat=BREAK_SPOTS[0],sofaEntry=[3.65,6.02];
+const sofaSeat=BREAK_SPOTS[0],sofaEntry=[1.45,6.02];
 const seatAccess=[{seat:sofaSeat,entry:sofaEntry},...MEETING_CHAIRS.map(([x,z],j)=>({seat:[x,z],entry:[x,z+(j<3?-.90:.90)]})),...GAME_SEATS.map(([x,z])=>({seat:[x,z],entry:[x,6.02]}))];
 const inSeatLane=(point,seat,entry)=>Math.abs(point[0]-seat[0])<.09&&point[1]>=Math.min(seat[1],entry[1])-.03&&point[1]<=Math.max(seat[1],entry[1])+.03;
 const at=(a,b)=>!!a&&!!b&&Math.hypot(a[0]-b[0],a[1]-b[1])<.03;
@@ -279,7 +279,7 @@ export const VISITOR_FIXTURES={
  plant1:{label:'Watering the plant',center:[-1.3,-3.2],spots:[[-1.3,-2.1],[-2.1,-2.65]],duration:5},
  plant2:{label:'Watering the plant',center:[-10,6.75],spots:[[-9,6.4],[-9,6.8]],duration:5},
  plant3:{label:'Watering the plant',center:[10.18,-6.7],spots:[[9.1,-6.7]],duration:5},
- tv:{label:'Watching TV',center:TV_POSITION,spots:[[5.1,3.9],[2,3.8]],duration:8}
+ tv:{label:'Watching TV',center:TV_POSITION,spots:[[2.90,3.9],[-.20,3.8]],duration:8}
 };
 const visitorInDoor=q=>Math.abs(q[0]-PARTITION_X)<.85&&q[1]>-1.92&&q[1]<1.62;
 export function moveVisitorDirect(nav,vector,dt,peers=[]){
