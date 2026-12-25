@@ -609,7 +609,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
       scene=new THREE.Scene();scene.background=new THREE.Color(0xf7faf8);scene.fog=new THREE.Fog(0xf7faf8,55,110);
       const cameraPosition=new THREE.Vector3(27,29,31);
       camera=new THREE.OrthographicCamera(-15,15,12,-12,.1,150);
-      renderer=new THREE.WebGLRenderer({antialias:false,alpha:false,powerPreference:'high-performance'});
+      renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
       const maxDpr=Math.min(window.devicePixelRatio||1,1.35);let renderDpr=maxDpr;renderer.setPixelRatio(renderDpr);renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;el.prepend(renderer.domElement);
       camera.position.copy(cameraPosition);camera.lookAt(0,1.5,0);
       controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1.7,0);controls.enableDamping=true;controls.dampingFactor=.065;controls.minZoom=.64;controls.maxZoom=2.1;controls.minPolarAngle=.38;controls.maxPolarAngle=1.20;controls.minAzimuthAngle=-Infinity;controls.maxAzimuthAngle=Infinity;controls.enablePan=true;controls.screenSpacePanning=true;controls.update();
@@ -633,6 +633,17 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
       const cachedRenderSupported=renderer.extensions.has('EXT_color_buffer_float');
       const cacheTarget=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,depthBuffer:true,stencilBuffer:false,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});
       cacheTarget.depthTexture=new THREE.DepthTexture(1,1,THREE.UnsignedIntType);
+      // Antialias stationary geometry as well as the live avatar pass. The static
+      // MSAA buffer is only resolved when the room cache changes.
+      const gl=renderer.getContext();
+      let cacheSamples=0;try{
+        const colorSamples=Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES)||[]);
+        const depthSamples=Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,gl.SAMPLES)||[]);
+        cacheSamples=[4,2].find(n=>colorSamples.includes(n)&&depthSamples.includes(n)&&n<=renderer.capabilities.maxSamples)||0;
+      }catch{}
+      cacheTarget.samples=cacheSamples;
+      renderer.domElement.dataset.antialias=String(gl.getContextAttributes()?.antialias||false);
+      renderer.domElement.dataset.staticSamples=String(cacheSamples);
       const copyScene=new THREE.Scene(),copyCamera=new THREE.Camera(),copyGeo=new THREE.PlaneGeometry(2,2);
       const copyMat=new THREE.ShaderMaterial({uniforms:{colorTex:{value:cacheTarget.texture},depthTex:{value:cacheTarget.depthTexture}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}',fragmentShader:'varying vec2 vUv;uniform sampler2D colorTex;uniform sampler2D depthTex;void main(){gl_FragColor=texture2D(colorTex,vUv);gl_FragDepth=texture2D(depthTex,vUv).r;\nif(gl_FragDepth<.999999){\n#include <tonemapping_fragment>\n}\n#include <colorspace_fragment>\n}',depthWrite:true,depthTest:true,depthFunc:THREE.AlwaysDepth,toneMapped:true});
       const copyMesh=new THREE.Mesh(copyGeo,copyMat);copyMesh.frustumCulled=false;copyScene.add(copyMesh);
@@ -814,7 +825,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         for(const {light} of sceneData.lights)light.visible=false;
         const lightChanged=lightField.update(dark,t);
         renderCached(dark,lightChanged,performanceMode,cut);
-        if(elapsed>0&&elapsed<4){frameSum+=elapsed;frameCount++;}if(t-perfAt>2&&frameCount>2){const ms=1000*frameSum/frameCount;renderer.domElement.dataset.frameMs=ms.toFixed(1);renderer.domElement.dataset.renderCalls=String(renderer.info.render.calls);renderer.domElement.dataset.triangles=String(renderer.info.render.triangles);renderer.domElement.dataset.renderDpr=renderDpr.toFixed(2);if(ms>60){setPerformanceMode(true);fastFrames=0;if(renderDpr>.52){renderDpr=Math.max(.52,renderDpr*.90);renderer.setPixelRatio(renderDpr);}}else if(ms<32){fastFrames++;if(renderDpr<maxDpr&&fastFrames>=6){renderDpr=Math.min(maxDpr,renderDpr*1.08);renderer.setPixelRatio(renderDpr);fastFrames=0;}else if(renderDpr>=maxDpr&&fastFrames>=5&&!performanceMode){fastFrames=0;}}else fastFrames=0;perfAt=t;frameSum=0;frameCount=0;}
+        if(elapsed>0&&elapsed<4){frameSum+=elapsed;frameCount++;}if(t-perfAt>2&&frameCount>2){const ms=1000*frameSum/frameCount;renderer.domElement.dataset.frameMs=ms.toFixed(1);renderer.domElement.dataset.renderCalls=String(renderer.info.render.calls);renderer.domElement.dataset.triangles=String(renderer.info.render.triangles);renderer.domElement.dataset.renderDpr=renderDpr.toFixed(2);if(ms>60){setPerformanceMode(true);fastFrames=0;if(renderDpr>.60){renderDpr=Math.max(.60,renderDpr*.90);renderer.setPixelRatio(renderDpr);}}else if(ms<32){fastFrames++;if(renderDpr<maxDpr&&fastFrames>=6){renderDpr=Math.min(maxDpr,renderDpr*1.08);renderer.setPixelRatio(renderDpr);fastFrames=0;}else if(renderDpr>=maxDpr&&fastFrames>=5&&!performanceMode){fastFrames=0;}}else fastFrames=0;perfAt=t;frameSum=0;frameCount=0;}
 
       }
       frame=requestAnimationFrame(draw);
