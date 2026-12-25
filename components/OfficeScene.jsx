@@ -277,49 +277,62 @@ function buildOffice(scene){
   cylinder(shelf,.18,.18,.28,-.63,4.11,.10,0xcbbd8c);
   box(shelf,.47,.12,.39,.33,4.03,.1,0x6d8670);
   const christmasTree=group(room,-4.38,.16,-7.0);christmasTree.name='Christmas tree';
+  const treeLightPositions=[],treeLightColors=[],treeLightPhase=[];const treeLightPalette=[0xffd274,0xff595b,0x65f0ca,0x88bfff,0xffebbd];
   cylinder(christmasTree,.68,.74,.28,0,.14,0,0x9d393d,16);cylinder(christmasTree,.15,.23,.69,0,.40,0,0x74523e,10);
   for(let j=0;j<5;j++){const radius=.79-j*.125,height=1.16-j*.09,base=.49+j*.61;const cone=cylinder(christmasTree,.07,radius,height,0,base+height/2,0,[0x235e49,0x2e7352,0x28664d,0x3b8058,0x468a62][j],16);cone.rotation.y=j*.31;
     for(let k=0;k<9-j;k++){const a=k*2*Math.PI/(9-j)+j*.57,r=radius*.78,oy=base+.24+(k%2)*.12;sphere(christmasTree,.069,Math.cos(a)*r,oy,Math.sin(a)*r,festive[(k+j)%4],1,1,1,8);sphere(christmasTree,.035,Math.cos(a+.25)*radius*.68,base+.38,Math.sin(a+.25)*radius*.68,0xffd98b,1,1,1,8);}
-    for(let k=0;k<12;k++){const a=k*Math.PI/6,r=radius*.91;sphere(christmasTree,.037,Math.cos(a)*r,base+.11,Math.sin(a)*r,0xe3ba5a,1,1,1,7);}
+    for(let k=0;k<12;k++){const a=k*Math.PI/6+j*.21,r=radius*.94,yy=base+.14+(k%2)*.055,light=treeLightPalette[(k+j*2)%treeLightPalette.length];sphere(christmasTree,.037,Math.cos(a)*r,yy,Math.sin(a)*r,light,1,1,1,7);
+      treeLightPositions.push(Math.cos(a)*r,yy,Math.sin(a)*r);new THREE.Color(light).toArray(treeLightColors,treeLightColors.length);treeLightPhase.push((k*2.4+j*.71)%6.28);}
+
   }
   const starShape=new THREE.Shape();for(let j=0;j<10;j++){const a=Math.PI/2+j*Math.PI/5,r=j%2?.13:.32;const x=Math.cos(a)*r,y=Math.sin(a)*r;j?starShape.lineTo(x,y):starShape.moveTo(x,y);}starShape.closePath();const star=new THREE.Mesh(new THREE.ExtrudeGeometry(starShape,{depth:.08,bevelEnabled:false}),mat(0xe7be56));star.position.set(0,4.02,-.04);star.castShadow=true;christmasTree.add(star);
   for(const [xx,zz,w,h,c] of [[-.43,.42,.37,.29,0xd54140],[.39,.48,.36,.49,0xe7c56c],[.34,-.38,.32,.25,0x4e7e6a]]){box(christmasTree,w,h,w,xx,h/2,zz,c);box(christmasTree,.065,h+.012,w+.012,xx,h/2,zz,0xece0ac);box(christmasTree,w+.012,h+.012,.06,xx,h/2,zz,0xece0ac);box(christmasTree,.17,.06,.10,xx,h+.04,zz,0xece0ac);}
+  // Entire string of animated bulbs draws once, including in daytime. The
+  // bright cores and gentle halo are independent of the room's lighting mode.
+  treeLightPositions.push(0,4.15,.07);new THREE.Color(0xffe396).toArray(treeLightColors,treeLightColors.length);treeLightPhase.push(0);
+  const treeLightGeo=new THREE.BufferGeometry();treeLightGeo.setAttribute('position',new THREE.Float32BufferAttribute(treeLightPositions,3));treeLightGeo.setAttribute('bulbColor',new THREE.Float32BufferAttribute(treeLightColors,3));treeLightGeo.setAttribute('phase',new THREE.Float32BufferAttribute(treeLightPhase,1));
+  const treeLightMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,depthTest:true,toneMapped:false,uniforms:{elapsed:{value:0},pointSize:{value:7}},
+    vertexShader:`attribute vec3 bulbColor; attribute float phase; varying vec3 color; varying float pulse; uniform float elapsed; uniform float pointSize;
+      void main(){color=bulbColor;pulse=.82+.18*sin(elapsed*2.1+phase);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);gl_PointSize=pointSize*(.9+.2*pulse);}`,
+    fragmentShader:`varying vec3 color; varying float pulse; void main(){float d=length(gl_PointCoord-vec2(.5));if(d>.5)discard;float core=1.0-smoothstep(.14,.24,d);float halo=(1.0-smoothstep(.16,.50,d))*.40;vec3 c=mix(color,vec3(1.0,.97,.86),core*.60);gl_FragColor=vec4(c,(core*.96+halo*(1.0-core))*pulse);
+      #include <colorspace_fragment>
+      }`});
+  const treeGlow=new THREE.Points(treeLightGeo,treeLightMat);treeGlow.name='Day and night twinkling Christmas lights';christmasTree.add(treeGlow);
   softLight(christmasTree,0xffce80,0,2.1,.30,3.2,3.4);
   bunting(room,1.55,5.86,-7.78,0,13.2);bunting(room,-10.78,5.86,2.30,Math.PI/2,9.8);
   bunting(southWall,-6.5,5.88,7.77,Math.PI,6.8);bunting(eastWall,10.79,5.88,0,-Math.PI/2,13.6);
 
-  // A little chestnut horse sleeps beside the entrance, on a padded blanket.
-  // Its body stays in the navigation obstacle; only its low head/ears react to petting.
-  const horse=group(room,HORSE_CENTER[0],.16,HORSE_CENTER[1]);horse.name='Sleeping chestnut horse';
+  // A standing chestnut horse, away from the entrance door. Four articulated
+  // leg silhouettes and a long neck/mane read clearly from the isometric camera.
+  const horse=group(room,HORSE_CENTER[0],.16,HORSE_CENTER[1]);horse.name='Standing chestnut horse';
   const coat=0x9c603d,mane=0x4f3429,hoof=0x392f2b,blaze=0xead8ba;
-  box(horse,1.55,.035,.85,0,.032,0,0x8b5a4a,{surface:SURFACE.fabric,strength:1.2,shadow:false});
-  sphere(horse,.39,-.11,.34,0,coat,1.25,.73,.80,14);
-  sphere(horse,.30,-.43,.31,.015,0xaa6f48,.75,1,.96,12);
-  sphere(horse,.26,.22,.30,0,coat,1.0,1.05,.96,12);
-  // Folded front and hind legs tucked into the sleeping body.
-  for(const side of [-1,1]){
-    const h=sphere(horse,.13,-.37,.15,side*.23,0x815034,1.9,.70,.70,10);h.rotation.z=side*.15;
-    const f=sphere(horse,.12,.22,.12,side*.23,coat,1.6,.75,.74,10);f.rotation.z=-.12;
-    box(horse,.13,.10,.16,.38,.095,side*.21,hoof);
+  sphere(horse,.39,-.12,.88,0,coat,1.43,.75,.77,16);
+  sphere(horse,.32,-.48,.87,.015,0xaa6f48,.90,.95,.94,14);
+  sphere(horse,.29,.28,.89,0,coat,1.02,1.03,.95,14);
+  for(const side of [-1,1])for(const front of [-1,1]){
+    const xx=front===1?.31:-.47,zz=side*.20,hind=front===-1;
+    sphere(horse,.115,xx,.62,zz,coat,.80,1.55,.85,10);
+    const upper=cylinder(horse,.084,.066,.36,xx+(hind?-.035:0),.43,zz,coat,9);upper.rotation.z=hind?.12:-.04;
+    const lower=cylinder(horse,.061,.053,.28,xx+(hind?.01:0),.19,zz,front===1&&side===1?blaze:0x875333,9);lower.rotation.z=hind?-.06:.025;
+    box(horse,.15,.11,.17,xx+(hind?.01:0),.065,zz,hoof);
   }
-  const tail=sphere(horse,.15,-.58,.19,.18,mane,1.04,.58,1.28,10);tail.rotation.y=.45;
-  sphere(horse,.12,-.55,.12,.31,mane,1.3,.52,.8,10);
-  const neck=sphere(horse,.23,.35,.42,0,coat,1.07,1.22,.77,12);neck.rotation.z=-.55;
-  for(let j=0;j<4;j++)sphere(horse,.087,.22+j*.066,.61-j*.018,-.085,mane,1,.78,1.2,8);
-  const horseHead=group(horse,.45,.38,0);horseHead.rotation.z=-.12;
-  sphere(horseHead,.20,.04,.09,0,coat,.97,1.03,.79,12);
-  sphere(horseHead,.15,.19,-.015,0,0xb27851,1.25,.77,.94,12);
-  sphere(horseHead,.118,.25,-.065,0,blaze,1.0,.69,.94,12);
-  sphere(horseHead,.075,.15,.10,.001,blaze,.75,1.0,.42,8);
+  const tail=sphere(horse,.125,-.70,.77,.035,mane,.63,1.65,.75,12);tail.rotation.z=-.34;
+  sphere(horse,.12,-.80,.49,.06,mane,.72,1.25,.70,10);sphere(horse,.085,-.86,.28,.08,mane,.72,1.22,.7,10);
+  const neck=sphere(horse,.25,.39,1.13,0,coat,.94,1.51,.78,14);neck.rotation.z=-.38;
+  for(let j=0;j<5;j++)sphere(horse,.095,.28+j*.065,1.34+j*.077,-.11,mane,.78,1.18,.78,10);
+  const horseHead=group(horse,.57,1.36,0);horseHead.rotation.z=-.12;
+  sphere(horseHead,.205,.03,.075,0,coat,.91,1.02,.77,14);
+  const muzzle=sphere(horseHead,.155,.19,-.055,0,0xb27851,1.08,.87,.91,14);muzzle.rotation.z=-.5;
+  sphere(horseHead,.118,.252,-.10,0,blaze,.98,.80,.91,12);
+  sphere(horseHead,.076,.127,.115,0,blaze,.69,1.18,.40,10);
   for(const side of [-1,1]){
-    // Resting eyelids and nostrils on both sides of muzzle.
-    const eye=box(horseHead,.115,.019,.016,.016,.108,side*.149,0x372922,{shadow:false});eye.rotation.z=-.12;
-    sphere(horseHead,.021,.275,-.045,side*.091,0x4a352d,1,.74,.5,8);
-    const ear=sphere(horseHead,.055,-.045,.255,side*.094,coat,.58,1.35,.50,8);ear.rotation.z=-.35;
-    sphere(horseHead,.028,-.04,.258,side*.111,0x764b37,.58,1.3,.30,8);
+    sphere(horseHead,.036,.015,.125,side*.151,0x34271d,1,1.1,.53,10);sphere(horseHead,.011,.006,.137,side*.165,0xffead7,1,1,.38,8);
+    sphere(horseHead,.020,.268,-.092,side*.095,0x4a352d,1,.70,.52,8);
+    const ear=sphere(horseHead,.055,-.035,.275,side*.102,coat,.63,1.65,.50,9);ear.rotation.z=.15;
+    sphere(horseHead,.028,-.03,.283,side*.12,0x764b37,.58,1.3,.32,8);
   }
-  for(let j=0;j<3;j++)sphere(horseHead,.063,-.07+j*.047,.22,-.02,mane,.9,.61,1,8);
-  // Petting taps gently lift the horse's head; no separate heavy animation mesh.
+  for(let j=0;j<3;j++)sphere(horseHead,.066,-.07+j*.046,.23,-.02,mane,.92,.66,1,8);
+  // The horse looks toward a petting hand, then returns to a relaxed standing pose.
   // Pedal bin near entrance and coffee station; lid opens for clicks or cleanup.
   const trash=group(room,-10.28,.15,-3.70);trash.rotation.y=Math.PI/2;
   cylinder(trash,.29,.25,.79,0,.40,0,0x526c67,18);
@@ -746,7 +759,7 @@ function buildOffice(scene){
     if(!movable&&!o.material.transparent&&!dynamicMaps.has(o.material.map))o.layers.set(1);
   });
 
-  return {horse,horseHead,surfaceAtlas,staticSaved,people,visitor,visitorFixtures,sky,cityPortal,room,loungeShade,lights,shades,hourHand,minuteHand,secondHand,wallBack,wallLeft,southWall,eastWall,wallDisplays,morningPatches,portraitMaterials,portraitLights,fridge,fridgeDoor,steam,waterFlow,trash,trashLid,tvCanvas,tvTex,tvLight};
+  return {horse,horseHead,treeGlow,surfaceAtlas,staticSaved,people,visitor,visitorFixtures,sky,cityPortal,room,loungeShade,lights,shades,hourHand,minuteHand,secondHand,wallBack,wallLeft,southWall,eastWall,wallDisplays,morningPatches,portraitMaterials,portraitLights,fridge,fridgeDoor,steam,waterFlow,trash,trashLid,tvCanvas,tvTex,tvLight};
 }
 
 export default function OfficeScene({agents,connection,selected,onSelect,dark,command,meeting,visitorMode,visitorCommand,visitorHeld}){
@@ -870,6 +883,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         for(const mat of sceneData.shades)mat.emissiveIntensity=dark?.85:.02;
         const sec=Math.floor(Date.now()/1000);if(sec!==clockSecond){clockSecond=sec;const clock=manilaClock(sec*1000);sceneData.hourHand.rotation.y=-clock.hour*Math.PI/180;sceneData.minuteHand.rotation.y=-clock.minute*Math.PI/180;sceneData.secondHand.rotation.y=-clock.second*Math.PI/180;}
         controls.update();camera.updateMatrixWorld();
+        sceneData.treeGlow.material.uniforms.elapsed.value=reduced.matches?0:t;sceneData.treeGlow.material.uniforms.pointSize.value=Math.max(5,Math.min(16,hostH/(camera.top-camera.bottom)*camera.zoom*renderDpr*.31));renderer.domElement.dataset.treeLights=String(sceneData.treeGlow.geometry.attributes.position.count);
         if(sceneData.cityPortal.update(renderer,camera,dark))renderer.domElement.dataset.cityRenderCount=String((Number(renderer.domElement.dataset.cityRenderCount)||0)+1);renderer.domElement.dataset.cityParallax='disabled';
         for(const o of sceneData.wallBack)o.visible=camera.position.z>=-1;
         for(const o of sceneData.wallLeft)o.visible=camera.position.x>=-1;
@@ -895,13 +909,13 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         const vp=sceneData.visitor;vp.g.visible=!!visitorNav;
         if(visitorNav){vp.g.position.set(visitorNav.position[0],.16,visitorNav.position[1]);const angle=((visitorNav.face-vp.g.rotation.y+Math.PI*3)%(2*Math.PI))-Math.PI;vp.g.rotation.y+=angle*blend;
           const stride=reduced.matches?0:visitorNav.gait,sit=visitorNav.seatAmount||0,petVisitor=visitorNav.action==='horse';
-          const floorHeight=petVisitor?-.52:-.29+(visitorNav.moving?Math.abs(Math.sin(stride))*.028:0);vp.body.position.y=THREE.MathUtils.lerp(floorHeight,visitorNav.sofaSeat?-.055:-.26,sit);vp.body.rotation.x=petVisitor?.32:0;
+          const floorHeight=-.29+(visitorNav.moving?Math.abs(Math.sin(stride))*.028:0);vp.body.position.y=THREE.MathUtils.lerp(floorHeight,visitorNav.sofaSeat?-.055:-.26,sit);vp.body.rotation.x=petVisitor?.065:0;
           const wave=visitorNav.wave?Math.max(0,Math.min(1,(visitorNav.waveTime||0)/.22,(2.8-(visitorNav.waveTime||0))/.3)):0;
           vp.arms.forEach(({arm,fore},j)=>{arm.rotation.x=visitorNav.moving?Math.sin(stride+j*Math.PI)*.54:j===1&&wave?-.12:.65*sit;arm.rotation.z=j===1?wave*2.12:0;fore.rotation.x=.5*sit;fore.rotation.z=j===1?wave*(.65+(reduced.matches?0:Math.sin((visitorNav.waveTime||0)*11)*.43)):0;});
           const action=visitorNav.action,drinking=action==='coffee'||action==='water',watering=action?.startsWith('plant');
           vp.mug.visible=drinking;vp.snack.visible=action==='fridge';vp.paper.visible=action==='trash';vp.can.visible=!!watering;vp.book.visible=action==='books';
-          if(action){const sip=.5+.5*Math.sin(t*2.6);vp.arms.forEach(({arm,fore},j)=>{if(drinking||action==='fridge'){arm.rotation.x=j===1?.75+.45*sip:.20;fore.rotation.x=j===1?.50+.85*sip:.20;}else if(action==='books'){arm.rotation.x=.85;fore.rotation.x=.65;}else if(action==='trash'||watering){arm.rotation.x=j===1?.82+.25*Math.sin(t*2):.15;fore.rotation.x=.55;}else if(action==='horse'){arm.rotation.x=j===1?.38+.12*Math.sin(t*5):.12;fore.rotation.x=j===1?.35:.12;}});}
-          vp.legs.forEach(({leg,shin},j)=>{const step=Math.sin(stride+j*Math.PI);leg.rotation.x=visitorNav.moving?step*.60:petVisitor?.45:1.44*sit;shin.rotation.x=visitorNav.moving?-Math.max(0,-step)*.8:petVisitor?-.75:-1.44*sit;});
+          if(action){const sip=.5+.5*Math.sin(t*2.6);vp.arms.forEach(({arm,fore},j)=>{if(drinking||action==='fridge'){arm.rotation.x=j===1?.75+.45*sip:.20;fore.rotation.x=j===1?.50+.85*sip:.20;}else if(action==='books'){arm.rotation.x=.85;fore.rotation.x=.65;}else if(action==='trash'||watering){arm.rotation.x=j===1?.82+.25*Math.sin(t*2):.15;fore.rotation.x=.55;}else if(action==='horse'){arm.rotation.x=j===1?.83+.12*Math.sin(t*5):.12;fore.rotation.x=j===1?.45:.12;}});}
+          vp.legs.forEach(({leg,shin},j)=>{const step=Math.sin(stride+j*Math.PI);leg.rotation.x=visitorNav.moving?step*.60:1.44*sit;shin.rotation.x=visitorNav.moving?-Math.max(0,-step)*.8:-1.44*sit;});
           let low=Infinity;for(const {shin} of vp.legs){const foot=shin.localToWorld(footScratch.set(0,-.44,-.09));low=Math.min(low,foot.y);}if(sit===0)vp.body.position.y+=THREE.MathUtils.clamp(.163-low,-.16,.16);
           vp.g.updateWorldMatrix(true,false);if(visitorTag.current){v.set(0,2.39,0).applyMatrix4(vp.g.matrixWorld).project(camera);putLabel(visitorTag.current,v);const caption=visitorNav.wave?'Visitor · Waving to '+visitorNav.waveName:visitorNav.actionLabel?'Visitor · '+visitorNav.actionLabel:'Visitor';if(visitorTag.current.textContent!==caption)visitorTag.current.textContent=caption;}
         }else if(visitorTag.current)visitorTag.current.style.visibility='hidden';
@@ -928,8 +942,8 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
           const onSofa=nav.seated&&isSofaSeat(nav.position);
           if(p.wasNapping&&!napping){p.body.position.set(0,-.29,0);p.body.rotation.x=0;}p.wasNapping=napping;
           const sitting=nav.seated&&!walking,atDesk=Math.hypot(nav.position[0]-home[0],nav.position[1]-home[1])<.12,workingAtDesk=working&&atDesk;const deskIdle=available&&atDesk&&sitting&&!interacting&&!reduced.matches?idleDeskMotion(t,i):{kind:"rest",amount:0};
-          p.body.position.y=THREE.MathUtils.lerp(p.body.position.y,napping?.46:petting?-.53:sitting?(onSofa?-.055:-.26):-.29+(walking?Math.abs(Math.sin(gait))*.028:0),napping?1:blend);
-          p.body.rotation.x=napping?Math.PI/2:petting?.30:0;
+          p.body.position.y=THREE.MathUtils.lerp(p.body.position.y,napping?.46:sitting?(onSofa?-.055:-.26):-.29+(walking?Math.abs(Math.sin(gait))*.028:0),napping?1:blend);
+          p.body.rotation.x=napping?Math.PI/2:petting?.06:0;
           p.body.rotation.z=napping?0:walking?Math.sin(gait)*.026:interacting&&!reduced.matches?Math.sin(t+i)*.016:0;
           p.body.position.z=THREE.MathUtils.lerp(p.body.position.z,napping?-1.10:workingAtDesk&&sitting?-.22:0,napping?1:blend);
           p.head.rotation.y=THREE.MathUtils.lerp(p.head.rotation.y,deskIdle.kind==='look'?Math.sin(t*1.1+i)*.39:interacting&&activity==='talk'?Math.sin(t*1.5)*.2:working?Math.sin(t*.9+i)*.045:0,blend);
@@ -966,7 +980,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
             const segment=(mesh,a,b)=>{const delta=segmentScratch.copy(b).sub(a);mesh.position.copy(a).lerp(b,.5);mesh.scale.y=Math.max(.06,delta.length());mesh.quaternion.setFromUnitVectors(axisY,delta.normalize());};
             segment(upper,shoulder,elbow);segment(lower,elbow,destination);hand.position.copy(destination);
           });
-          p.legs.forEach(({leg,shin},j)=>{const stride=Math.sin(gait+j*Math.PI);leg.rotation.x=THREE.MathUtils.lerp(leg.rotation.x,sitting?1.44:petting?.45:walking?stride*.64:0,blend);shin.rotation.x=THREE.MathUtils.lerp(shin.rotation.x,sitting?-1.44:petting?-.75:walking?-Math.max(0,-stride)*.84:0,blend);});
+          p.legs.forEach(({leg,shin},j)=>{const stride=Math.sin(gait+j*Math.PI);leg.rotation.x=THREE.MathUtils.lerp(leg.rotation.x,sitting?1.44:walking?stride*.64:0,blend);shin.rotation.x=THREE.MathUtils.lerp(shin.rotation.x,sitting?-1.44:walking?-Math.max(0,-stride)*.84:0,blend);});
           // Ground-contact IK correction: lowest shoe touches the room floor on every standing frame.
           if(!sitting&&!napping){let low=Infinity;for(const {shin} of p.legs){const foot=shin.localToWorld(footScratch.set(0,-.44,-.09));low=Math.min(low,foot.y);}p.body.position.y+=THREE.MathUtils.clamp(.163-low,-.16,.16);}
           p.snack.visible=interacting&&(activity==='snack'||activity==='fridge');p.can.visible=interacting&&activity==='plant';
@@ -984,9 +998,9 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
           if(label){const speech=label.querySelector('.scene-speech');const line=interacting?(phase.social?phase.line:(phase.elapsed%11<5?act.line:"")):"";if(speech){if(speech.textContent!==(line||""))speech.textContent=line||"";if(speech.hidden!==!line)speech.hidden=!line;}p.g.updateWorldMatrix(true,false);v.set(0,napping?.83:2.62+p.body.position.y,napping?.6:0).applyMatrix4(p.g.matrixWorld).project(camera);putLabel(label,v);}
         }
         sceneData.horseHead.rotation.z=THREE.MathUtils.lerp(sceneData.horseHead.rotation.z,horsePetting?.10+.027*Math.sin(t*4):-.12+.012*Math.sin(t*1.5),blend);
-        sceneData.horseHead.position.y=.38+(horsePetting?.018*Math.sin(t*4):.008*Math.sin(t*1.8));
+        sceneData.horseHead.position.y=1.36+(horsePetting?.018*Math.sin(t*4):.008*Math.sin(t*1.8));
         renderer.domElement.dataset.horsePetting=String(horsePetting);
-        v.set(HORSE_CENTER[0]-.12,.49,HORSE_CENTER[1]).project(camera);renderer.domElement.dataset.horseScreenX=String((v.x*.5+.5)*hostW);renderer.domElement.dataset.horseScreenY=String((-v.y*.5+.5)*hostH);
+        v.set(HORSE_CENTER[0]-.12,1.03,HORSE_CENTER[1]).project(camera);renderer.domElement.dataset.horseScreenX=String((v.x*.5+.5)*hostW);renderer.domElement.dataset.horseScreenY=String((-v.y*.5+.5)*hostH);
         sceneData.steam.visible=coffeeActive&&!reduced.matches;sceneData.waterFlow.visible=waterActive&&!reduced.matches;
         if(coffeeActive){sceneData.steam.children.forEach((p,j)=>{const q=(t*.60+j*.26)%1;p.position.y=.08+q*.44;p.position.x=Math.sin(t*.8+j)*.035;p.scale.setScalar(.6+q*.8);p.material.opacity=(1-q)*.32;});}
         markTVActivity(loungeState,t,!!gameMode,visitorNav?.action==='tv');
@@ -1039,7 +1053,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
 
       }
       frame=requestAnimationFrame(draw);
-      return ()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();renderer.domElement.removeEventListener('webglcontextlost',onContextLost);renderer.domElement.removeEventListener('pointerdown',onDown);renderer.domElement.removeEventListener('pointerup',onUp);controls.dispose();scene.traverse(o=>{if(o.isMesh){o.geometry?.dispose();if(o.material?.map&&o.material.map!==sceneData?.cityPortal?.texture)o.material.map.dispose();o.material?.dispose();}});sceneData?.cityPortal?.dispose();sceneData?.surfaceAtlas?.dispose();lightField.dispose();cacheTarget.dispose();copyGeo.dispose();copyMat.dispose();renderer.dispose();renderer.domElement.remove();world.current=null;};
+      return ()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();renderer.domElement.removeEventListener('webglcontextlost',onContextLost);renderer.domElement.removeEventListener('pointerdown',onDown);renderer.domElement.removeEventListener('pointerup',onUp);controls.dispose();scene.traverse(o=>{if(o.isMesh){o.geometry?.dispose();if(o.material?.map&&o.material.map!==sceneData?.cityPortal?.texture)o.material.map.dispose();o.material?.dispose();}});sceneData?.cityPortal?.dispose();sceneData?.surfaceAtlas?.dispose();sceneData?.treeGlow?.geometry.dispose();sceneData?.treeGlow?.material.dispose();lightField.dispose();cacheTarget.dispose();copyGeo.dispose();copyMat.dispose();renderer.dispose();renderer.domElement.remove();world.current=null;};
     }catch(e){console.error('Office renderer:',e);setFailed(true);renderer?.dispose();renderer?.domElement.remove();return ()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();controls?.dispose();};}
   },[]);
   useEffect(()=>{

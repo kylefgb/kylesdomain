@@ -49,9 +49,10 @@ export function manilaClock(timestamp=Date.now()){
 export const GAME_SEATS=[[.42,6.95],[2.48,6.95]];
 export const GAME_KINDS=['Rally','Puzzle duel','Star arcade','Table tennis'];
 export const TRASH_SPOT=[-8.85,-3.70];
-// A resting pony beside (not across) the entrance; the petting spot is reachable from all desks.
-export const HORSE_CENTER=[-9.55,-4.75],HORSE_PET_SPOT=[-8.345,-4.75],HORSE_PET_TARGET=[-9.02,.70,-4.75];
+// The standing horse is farther into the entrance area, clear of the door and all desk routes.
+export const HORSE_CENTER=[-6.30,-3.00],HORSE_PET_SPOT=[-4.90,-3.00],HORSE_PET_TARGET=[-5.50,1.46,-3.00];
 export const TV_POSITION=[1.45,3.24];
+export function horsePetTarget(position){const x=position[0]-HORSE_CENTER[0],z=position[1]-HORSE_CENTER[1];return x>.65?HORSE_PET_TARGET:[HORSE_CENTER[0]+.04,1.10,HORSE_CENTER[1]+Math.sign(z||1)*.30];}
 const near=(a,b)=>a&&b&&Math.hypot(a[0]-b[0],a[1]-b[1])<.12;
 export function socialVisit(t,available,breaks,state,idle=available,positions=[]){
   if(!state.initialized){state.initialized=true;state.next=t+13;state.visit=null;state.round=0;state.gameNext=t+20;state.gameRound=0;state.game=null;}
@@ -183,7 +184,7 @@ const rect=(x,z,w,d)=>[x-w/2,z-d/2,x+w/2,z+d/2];
 const furnishing=[
   ...DESK_POSITIONS.map(([x,z],i)=>rect(x,z,DESK_STYLES[i].width,1.55)),
   rect(-10.35,-1.5,1.1,2.45),rect(-10.28,-3.70,.62,.62),rect(...TV_POSITION,3.02,.48),rect(-10.3,.77,1.15,1.94),rect(-10.32,4.87,1.13,1.22),rect(-10.2,3.1,.9,.9),
-  rect(-7.1,-7.15,2.9,1.0),rect(-4.38,-7.0,1.78,1.78),rect(...HORSE_CENTER,1.55,.85),rect(1.45,7,3.65,1.22),
+  rect(-7.1,-7.15,2.9,1.0),rect(-4.38,-7.0,1.78,1.78),rect(...HORSE_CENTER,2.0,1.0),rect(1.45,7,3.65,1.22),
   ...GLASS_SECTIONS.map(([z,d])=>rect(PARTITION_X,z,.16,d)),
   rect(MEETING_TABLE.x,MEETING_TABLE.z,MEETING_TABLE.w,MEETING_TABLE.d),
   ...MEETING_CHAIRS.map(([x,z])=>rect(x,z,.87,.92)),
@@ -316,7 +317,7 @@ export const VISITOR_FIXTURES={
  coffee:{label:'Coffee break',center:[-10.23,-1.65],spots:[[-8.7,-1.5],[-8.7,-2]],duration:5},
  water:{label:'Drinking water',center:[-10.12,3.12],spots:[[-8.8,3.15],[-8.8,2.7]],duration:4},
  books:{label:'Reading a book',center:[-7.1,-7.15],spots:[[-7.1,-5.63],[-6.4,-5.6]],duration:7},
- horse:{label:'Petting the sleeping horse',center:HORSE_CENTER,spots:[HORSE_PET_SPOT,[-9.55,-5.605],[-9.55,-3.895]],duration:7},
+ horse:{label:'Petting the horse',center:HORSE_CENTER,spots:[HORSE_PET_SPOT,[-6.30,-4.05],[-6.30,-1.95]],duration:7},
  plant0:{label:'Watering the plant',center:[-10,-6.9],spots:[[-9.1,-6.2],[-9.1,-6.9]],duration:5},
  plant2:{label:'Watering the plant',center:[-10,6.75],spots:[[-9,6.4],[-9,6.8]],duration:5},
  plant3:{label:'Watering the plant',center:[10.18,-6.7],spots:[[9.1,-6.7]],duration:5},
@@ -397,7 +398,7 @@ export function markTVActivity(state,t,gameActive,visitorWatching){
  if(gameActive||visitorWatching){state.power=true;state.offAfter=t+20;state.lastViewer=null;}
 }
 export function loungeVisit(t,idle,positions,breaks,state,visits,options={}){
- if(!state.initialized){state.initialized=true;state.power=false;state.next=t+12;state.offAfter=Infinity;state.round=0;state.solo=null;state.lastViewer=null;state.offCheck=0;state.watchCheck=0;}
+ if(!state.initialized){state.initialized=true;state.power=true;state.next=t+12;state.offAfter=t+80;state.round=0;state.solo=null;state.lastViewer=null;state.offCheck=0;state.watchCheck=0;}
  const {meeting=false,gameActive=false,visitorWatching=false,visitorSeat=null,visitorPosition=null}=options;
  const blocked=visitorSeat==='sofa'||near(visitorPosition,tvSeat())||positions.some((q,i)=>i!==state.solo?.i&&near(q,tvSeat()));
  if(meeting){if(state.solo)breaks.set(state.solo.i,t);state.solo=null;state.next=t+15;return visits;}

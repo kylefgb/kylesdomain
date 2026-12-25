@@ -182,3 +182,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:#f7faf8}
 .horse-pet-hand{animation:horse-pat .65s ease-in-out infinite alternate}
 @keyframes horse-pat{to{transform:translateY(-2px)}}
 @media(prefers-reduced-motion:reduce){.horse-svg-head,.horse-pet-hand{animation:none!important}}
+.christmas-bulb{animation:christmas-twinkle 2.4s ease-in-out infinite alternate}
+@keyframes christmas-twinkle{0%{opacity:.72}100%{opacity:1}}
+.horse-svg-head{transform-origin:24px -44px}
+@media(prefers-reduced-motion:reduce){.christmas-bulb{animation:none!important}}

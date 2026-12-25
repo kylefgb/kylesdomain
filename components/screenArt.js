@@ -124,9 +124,31 @@ export function poweredOffArtwork(w=SCREEN_W,h=SCREEN_H){return {label:'Powered 
 export function televisionArtwork(power,time,gameKind=null,gameElapsed=0){
  if(!power)return poweredOffArtwork();if(gameKind)return gameArtwork(gameKind,gameElapsed,true);
  const items=[],r=(x,y,w,h,fill)=>items.push({type:'rect',x,y,w,h,fill}),p=(points,fill)=>items.push({type:'polygon',points,fill}),t=(x,y,text,fill='#f8f1d9',size=7)=>items.push({type:'text',x,y,text,fill,size});
- r(0,0,160,100,'#b9d5dd');r(0,60,160,40,'#589496');p([[0,70],[33,30],[58,67],[82,36],[125,74]],'#779982');p([[36,74],[99,20],[160,69],[160,89]],'#4b7b72');p([[88,32],[99,20],[112,32],[99,29]],'#e5e3d0');
- const cloud=(time*3)%180-20;r(cloud,13,26,4,'#eaf0dc');r(cloud+5,9,16,5,'#eaf0dc');for(let i=0;i<5;i++)r((i*36+time*4)%160,77+i%4*5,15,1,'#b7d9c9');
- r(0,89,160,11,'#294b46');t(5,97,'ISLAND VIEWS  •  LIVE','#eaf2db',6);return {items,label:'TV on'};
+ const clock=Math.max(0,Number.isFinite(time)?time:0),clip=Math.floor(clock/14)%4,q=clock%14;
+ const disk=(x,y,radius,color,n=10)=>p(Array.from({length:n},(_,i)=>[x+Math.cos(i*Math.PI*2/n)*radius,y+Math.sin(i*Math.PI*2/n)*radius]),color);
+ const star=(x,y,radius,color)=>p(Array.from({length:10},(_,i)=>{const a=-Math.PI/2+i*Math.PI/5,d=radius*(i%2?.42:1);return [x+Math.cos(a)*d,y+Math.sin(a)*d]}),color);
+ const pine=(x,y,w,h,col='#245d57')=>{r(x-1.5,y-9,3,9,'#755647');for(let k=0;k<3;k++){const yy=y-h*.22-k*h*.24,ww=w*(1-k*.22);p([[x,yy-h*.43],[x-ww/2,yy],[x+ww/2,yy]],col);p([[x,yy-h*.43],[x-ww*.17,yy-h*.15],[x,yy-h*.19],[x+ww*.05,yy-h*.1]],'#c3dbe0');}};
+ const snow=(n=22)=>{for(let i=0;i<n;i++){const x=(i*43.73+q*(1.1+(i%3)*.3)+Math.sin(q*.6+i)*2+160)%160,y=(i*19.27+q*(4+(i%4)))%88;r(x,y,i%6===0?2:1,i%6===0?2:1,i%4?'#e4f0ee':'#fff9e9');}};
+ const gift=(x,y,w,h,color)=>{r(x,y,w,h,color);r(x+w*.43,y,w*.15,h,'#e5c67a');r(x,y+h*.35,w,h*.13,'#e5c67a');};
+ const labels=['Snowy Christmas village','Cozy fireplace','Christmas tree lights','Holiday train'];
+ if(clip===0){
+   r(0,0,160,100,'#223f60');r(0,44,160,48,'#92b8c5');disk(128,19,9,'#f7efc9');p([[0,52],[27,20],[54,55],[82,29],[117,57],[146,22],[160,42],[160,75],[0,75]],'#688fac');p([[0,67],[37,38],[80,70],[116,44],[160,66],[160,86],[0,86]],'#abbfcf');p([[0,73],[53,67],[117,70],[160,62],[160,89],[0,89]],'#e1e8e7');
+   for(const [x,y,w,h,c] of [[25,75,25,22,'#a35753'],[75,80,29,25,'#607d88'],[117,72,23,20,'#b48a67']]){r(x-w/2,y-h,w,h,c);p([[x-w*.62,y-h+1],[x,y-h-13],[x+w*.62,y-h+1]],'#563b49');p([[x-w*.64,y-h-1],[x,y-h-15],[x+w*.64,y-h-1],[x+w*.42,y-h-2],[x,y-h-10],[x-w*.42,y-h-2]],'#edf1eb');r(x+5,y-h-10,5,10,'#745451');r(x-3,y-10,6,10,'#4c443e');for(const dx of [-w*.33,w*.17]){r(x+dx,y-h+6,5,7,'#efcd88');r(x+dx+2,y-h+6,1,7,'#9a7657');}for(let j=0;j<3;j++){const sy=y-h-12-((q*2+j*5)%13);disk(x+8+j*1.4,sy,1.6+j*.45,'#a3b9c5',8);}}
+   pine(8,84,15,35);pine(52,80,13,29);pine(145,86,18,37);snow();
+ }else if(clip===1){
+   r(0,0,160,100,'#4c3440');r(0,75,160,20,'#70494a');r(33,17,94,68,'#8e6a5b');for(let y=19;y<84;y+=8){r(34,y,91,1,'#b3907a');for(let x=36+(Math.floor(y/8)%2)*12;x<125;x+=24)r(x,y,1,7,'#b3907a');}r(46,37,68,47,'#34242c');p([[46,37],[59,29],[101,29],[114,37]],'#34242c');r(27,15,106,7,'#5e3e35');r(25,21,110,4,'#ae7950');r(29,84,102,5,'#5d433c');
+   for(let i=0;i<3;i++){const x=49+i*27;r(x-4,24,9,5,'#eae0c7');p([[x-4,29],[x+5,29],[x+4,40],[x+10,42],[x+9,47],[x-5,46]],i%2?'#548b72':'#bd424a');}
+   for(let i=0;i<4;i++){const x=59+i*13,hh=14+Math.sin(q*3+i*1.6)*6+(i%2)*7;p([[x-9,81],[x-7,72],[x-4,79-hh],[x,70-hh*.5],[x+4,78-hh*.65],[x+8,74],[x+10,81]],'#db673e');p([[x-5,81],[x-2,76],[x+1,75-hh*.57],[x+4,78],[x+6,81]],'#f7c36c');}p([[52,78],[83,73],[107,79],[105,83],[52,83]],'#775040');p([[56,80],[68,77],[92,83],[57,85]],'#9c5a34');
+   for(let j=0;j<10;j++)r(61+(j*11)%41+Math.sin(q+j)*2,73-(j*11+q*9)%35,1,2,j%2?'#f8cf77':'#d97747');gift(10,67,18,17,'#648b78');gift(131,73,20,13,'#b84c53');
+ }else if(clip===2){
+   r(0,0,160,100,'#6a4650');r(0,73,160,20,'#976853');r(103,6,47,57,'#2e496a');r(105,8,43,53,'#6b91ac');disk(137,19,7,'#e6e0c1');p([[105,45],[119,31],[144,48],[148,39],[148,61],[105,61]],'#bed3d9');for(let i=0;i<11;i++)r(106+(i*13.3)%40,10+(i*19+q*5)%48,1,1,'#e8f1eb');r(126,6,2,57,'#b4886d');r(103,32,47,2,'#b4886d');r(100,61,53,4,'#b4886d');
+   r(66,73,8,11,'#77513f');for(let k=0;k<5;k++){const y=79-k*12,w=69-k*12;p([[70,y-32],[70-w/2,y],[70+w/2,y]],['#255f49','#327757','#246a51','#3d895f','#4a9266'][k]);for(let j=0;j<6-k;j++){const x=70-w*.31+j*w*.62/Math.max(1,5-k),yy=y-5-(j%2)*4,lit=(Math.floor(q*2)+j+k)%3!==0;disk(x,yy,lit?2.5:1.7,['#e3bd62','#c84e53','#fbebc2'][(j+k)%3],8);}}star(70,9,7,'#f4cf69');gift(30,76,17,12,'#ca4c56');gift(48,79,16,9,'#ad825c');gift(91,72,13,16,'#4c8871');gift(108,78,18,10,'#c94c56');
+ }else{
+   r(0,0,160,100,'#455c7e');disk(130,14,8,'#e8e4c7');p([[0,53],[42,17],[72,50],[119,25],[160,49],[160,72],[0,72]],'#7596b2');p([[32,28],[42,17],[54,30],[43,26]],'#eef3ed');p([[108,35],[119,25],[131,35],[120,33]],'#eef3ed');r(0,56,160,35,'#d9e7e6');for(let i=0;i<7;i++)pine(8+i*25,73,15+(i%3)*5,31+(i%2)*11);r(0,79,160,2,'#586d78');r(0,85,160,2,'#586d78');for(let x=0;x<160;x+=10)r(x,81,6,4,'#8f8280');
+   const x=q/14*260-90;for(let car=2;car>=0;car--){const xx=x-car*30;if(xx>165||xx+27<0)continue;r(xx,65,27,15,car?'#317c68':'#bd4149');r(xx,63,27,3,'#dfc184');if(car){for(let j=0;j<3;j++)r(xx+4+j*7,68,4,6,'#eed28c');}else{r(xx+4,56,11,10,'#b84b4f');r(xx+18,58,5,9,'#48565b');r(xx+21,70,6,6,'#efd28a');for(let j=0;j<3;j++)disk(xx+20-j*3,53-((q*7+j*5)%13),2+j,'#e4e9e7',8);}for(const dx of [6,20]){disk(xx+dx,80,4,'#34434d',8);disk(xx+dx,80,1.5,'#d3b67d',8);}}snow(17);
+ }
+ r(0,89,160,11,'#253b3d');star(7,94,3,'#efca72');t(13,97,labels[clip].toUpperCase(),'#f5eed9',6);r(144,95,12,1,'#5b7775');r(144,95,12*q/14,1,'#e9c36b');
+ return {items,label:'Christmas video: '+labels[clip]};
 }
 function paintLocalScreen(canvas,art){const ctx=canvas.getContext('2d');for(const v of art.items){ctx.fillStyle=v.fill;if(v.type==='rect')ctx.fillRect(v.x,v.y,v.w,v.h);else if(v.type==='text'){ctx.font='bold '+v.size+'px sans-serif';ctx.fillText(v.text,v.x,v.y);}else{ctx.beginPath();v.points.forEach(([x,y],n)=>n?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();}}}
 export function drawPoweredOff(canvas){paintLocalScreen(canvas,poweredOffArtwork(canvas.width,canvas.height));}
