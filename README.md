@@ -21,3 +21,5 @@ For a fresh Supabase project, apply `supabase/office_agent_status.sql` once. The
 
 ### Office visuals
 Desk furniture is personalized by role. Idle visits follow collision-aware paths and sit only in designated seats. Monitor contents are original illustrative graphics (not actual browser sessions, media playback or task contents); the live database status determines which artwork is shown.
+
+Task labels are public-safe summaries entered by the coordinator as actual assignments start and finish. Never store private route data, messages, URLs requiring authentication, or credentials in this public table.

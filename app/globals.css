@@ -91,3 +91,18 @@ html,body{height:100%;margin:0;overflow:hidden;background:#f7faf8}
 .office-flyout .zoom-controls{display:flex;justify-content:space-between;gap:3px}.office-flyout .zoom-controls button{min-width:0;flex:1;padding:4px;font-size:17px;min-height:36px}
 .office-flyout-note{font-size:10px;color:#a9c0b2;line-height:1.5;padding-top:10px}
 @media(max-width:600px){.office-menu-button{bottom:12px;right:12px}.office-flyout{right:12px;bottom:57px;max-height:calc(100dvh - 74px)}}
+
+/* Daylight warmth and deep night with localized lamps and screens. */
+.immersive-office.day,.immersive-office.day .fallback-office{background:#f7f5ee}
+.immersive-office.night,.immersive-office.night .fallback-office{background:#162831}
+.fallback-night{filter:brightness(.42) saturate(.82)}
+.fallback-night .monitor-illustration{filter:brightness(2.25) drop-shadow(0 0 5px #a7dfff)}
+.fallback-night .desk-lamp .lamp-shade{filter:brightness(2.15) drop-shadow(0 0 6px #ffe7b0)}
+.fallback-night .light-pool,.fallback-night .night-light-pools{filter:brightness(1.7)}
+.fallback-night .fallback-person [fill="#263d34"],.fallback-night .fallback-person text{filter:brightness(1.95)}
+.fallback-night .fallback-speech{filter:brightness(1.8)}
+.fallback-person.spar.available .fallback-person-body{animation:none}
+
+.office-flyout .staff-row:has(.agent-task){height:auto;min-height:52px}.office-flyout .agent-task{color:#e0e9dd;font-size:10px;line-height:1.25;white-space:normal}.detail-task{margin-top:9px;color:#bcd1c6;font-size:11px}.detail-task p{margin-top:3px;color:#f3efe1}
+
+.night-glow-overlay .monitor-illustration{filter:drop-shadow(0 0 5px #b4e1ff);opacity:.92}.night-glow-overlay .lamp-shade{filter:drop-shadow(0 0 7px #ffdeb0)}

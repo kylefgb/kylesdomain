@@ -1,10 +1,10 @@
 export const TEAM = [
-  {agent_id:'jonatan',display_name:'Jonatan',role:'Office manager',theme:'#dfad7c',job:'Coordinates the team',spot:'lounge'},
-  {agent_id:'official',display_name:'Atlas',role:'Official sources',theme:'#63a6a4',job:'Verifies first-party information',spot:'coffee'},
-  {agent_id:'social',display_name:'Mira',role:'Social updates',theme:'#cb86a2',job:'Tracks public announcements',spot:'water'},
-  {agent_id:'compare',display_name:'Compass',role:'Data comparison',theme:'#e8b66d',job:'Reconciles current information',spot:'books'},
-  {agent_id:'plan',display_name:'Nova',role:'Edit planning',theme:'#8eb1db',job:'Prepares exact changes',spot:'table'},
-  {agent_id:'qa',display_name:'Sage',role:'Quality assurance',theme:'#9fac7f',job:'Checks formats and outcomes',spot:'plant'}
+  {agent_id:'jonatan',display_name:'Jonatan',gender:'Male',style:'executive',role:'Office manager',theme:'#dfad7c',job:'Coordinates the team',spot:'lounge'},
+  {agent_id:'official',display_name:'Atlas',gender:'Male',style:'swept',role:'Official sources',theme:'#63a6a4',job:'Verifies first-party information',spot:'coffee'},
+  {agent_id:'social',display_name:'Mira',gender:'Female',style:'bob',role:'Social updates',theme:'#cb86a2',job:'Tracks public announcements',spot:'water'},
+  {agent_id:'compare',display_name:'Compass',gender:'Male',style:'quiff',role:'Data comparison',theme:'#e8b66d',job:'Reconciles current information',spot:'books'},
+  {agent_id:'plan',display_name:'Nova',gender:'Female',style:'ponytail',role:'Edit planning',theme:'#8eb1db',job:'Prepares exact changes',spot:'table'},
+  {agent_id:'qa',display_name:'Sage',gender:'Female',style:'bun',role:'Quality assurance',theme:'#9fac7f',job:'Checks formats and outcomes',spot:'plant'}
 ];
 export const STATUS = {
   working:{label:'Working',color:'#7ddcaa'},reviewing:{label:'Reviewing',color:'#f3c170'},
@@ -42,8 +42,29 @@ export function deskVisitSpot(visitor,host){
   const candidates=[[x-1.48,z+.12],[x+1.48,z+.12],[x-1.28,z+.72],[x+1.28,z+.72],[x,z+1.55]];
   return candidates.find(q=>clearFloor(...q,visitor)&&walkPath(HOME_SEATS[visitor],q,visitor).length>0)||null;
 }
-export function socialVisit(t,available,breaks,state){
-  if(!state.initialized){state.initialized=true;state.next=t+16;state.visit=null;state.round=0;}
+export const SPAR_SPOTS=[[-1.15,4.20],[-.05,4.20]];
+export function manilaClock(timestamp=Date.now()){
+  const d=new Date(timestamp+8*3600000),h=d.getUTCHours(),m=d.getUTCMinutes(),sec=d.getUTCSeconds();
+  return {hour:(h%12+m/60+sec/3600)*30,minute:(m+sec/60)*6,second:sec*6,h,m};
+}
+export function socialVisit(t,available,breaks,state,idle=available){
+  if(!state.initialized){state.initialized=true;state.next=t+16;state.visit=null;state.round=0;state.sparNext=t+6;state.spar=null;}
+  const bothIdle=!!idle[0]&&!!idle[2]&&!!available[0]&&!!available[2];
+  if(state.spar&&(!bothIdle||t-state.spar.start>=37)){
+    if(available[0])breaks.set(0,t);if(available[2])breaks.set(2,t);
+    state.spar=null;state.sparNext=t+45;
+  }
+  if(!state.spar&&!state.visit&&bothIdle&&t>=state.sparNext)state.spar={start:t};
+  if(state.spar){
+    const elapsed=t-state.spar.start;
+    const chatting=elapsed>=13&&elapsed<25,beat=Math.floor((elapsed-13)/1.15),f=((elapsed-13)/1.15)%1;
+    const punch=chatting?Math.max(0,Math.sin(Math.PI*Math.min(1,Math.max(0,(f-.22)/.45)))):0;
+    return new Map([0,2].map((i,side)=>{
+      const leave=side===0?0:3,ret=side===0?28:25,started=elapsed>=leave,returning=elapsed>=ret;
+      const attack=chatting&&beat%2===side;
+      return [i,{social:true,spar:true,side,spot:SPAR_SPOTS[side],face:side===0?-Math.PI/2:Math.PI/2,faceLeft:side===1,interacting:chatting,moving:started&&!chatting&&(elapsed<13||returning),returning,hold:started&&!returning,progress:started&&!returning?1:0,elapsed,punch:attack?punch:0,recoil:chatting&&!attack?punch:0,speaking:attack&&punch>.6,line:attack&&punch>.6?(side===0?'POW!':'BOP!'):''}];
+    }));
+  }
   if(state.visit){
     const v=state.visit,elapsed=t-v.start;
     if(v.pair.some(i=>!available[i])||elapsed>=32){

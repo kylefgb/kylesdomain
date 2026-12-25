@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useRef,useState,memo} from 'react';
-import {TEAM,STATUS,isBusy,isAvailable,breakMotion,socialVisit,MEETING_SPOTS,DESK_STYLES,DESK_POSITIONS,BREAK_SPOTS,HOME_SEATS,navigate,breakActivity,PARTITION_X,GLASS_SECTIONS,MEETING_TABLE,MEETING_CHAIRS} from './team';
+import {TEAM,STATUS,isBusy,isAvailable,breakMotion,socialVisit,MEETING_SPOTS,DESK_STYLES,DESK_POSITIONS,BREAK_SPOTS,HOME_SEATS,navigate,breakActivity,PARTITION_X,GLASS_SECTIONS,MEETING_TABLE,MEETING_CHAIRS,manilaClock} from './team';
 import {screenArtwork,SCREEN_W,SCREEN_H} from './screenArt';
 
 const desks=DESK_POSITIONS;
@@ -17,11 +17,20 @@ function Carpet({x,z,w,d,color='#899e80'}){return <g><Box x={x} z={z} y={.04} w=
 function Plant({x,z,size=1}){const [px,py]=p(x,.04,z);return <g transform={`translate(${px} ${py}) scale(${size})`}><ellipse rx="15" ry="6" fill="#3e3e2e" opacity=".16"/><path d="M-11,-1 L-9,-19 Q0,-23 10,-19 L11,-1 Q0,4 -11,-1" fill="#ad7652"/><ellipse cy="-19" rx="10.5" ry="4" fill="#624e35"/>{Array.from({length:7},(_,i)=>{const angle=(-75+i*24)*Math.PI/180,h=22+(i%3)*9,ex=Math.sin(angle)*h*.74,ey=-19-Math.cos(angle)*h;return <g key={i}><path d={`M0,-19 Q${(ex*.35)},${ey+12} ${ex},${ey}`} stroke="#66834f" strokeWidth="2" fill="none"/><ellipse cx={ex} cy={ey} rx="5" ry="12" transform={`rotate(${(i-3)*22} ${ex} ${ey})`} fill={['#769661','#4d7454','#91a96e'][i%3]}/></g>})}</g>}
 function MonitorArt({x,z,y,w,h,index,secondary,status,time}){
  const [px,py]=p(x-w/2,y,z),{items,label}=screenArtwork(index,secondary,status,time);
- return <g transform={`matrix(${w*27/SCREEN_W} ${w*12/SCREEN_W} 0 ${h*33/SCREEN_H} ${px} ${py})`} data-screen={label} aria-hidden="true">
+ return <g transform={`matrix(${w*27/SCREEN_W} ${w*12/SCREEN_W} 0 ${h*33/SCREEN_H} ${px} ${py})`} data-screen={label} className="monitor-illustration" aria-hidden="true">
  {items.map((v,k)=>v.type==='rect'?<rect key={k} x={v.x} y={v.y} width={v.w} height={v.h} fill={v.fill}/>:v.type==='text'?<text key={k} x={v.x} y={v.y} fill={v.fill} fontSize={v.size} fontWeight="700">{v.text}</text>:<polygon key={k} points={v.points.map(a=>a.join(',')).join(' ')} fill={v.fill}/>)}
  </g>;
 }
-const Desk=memo(function Desk({x,z,index,status,time}){const style=DESK_STYLES[index];return <g data-desk-style={style.kind}>
+function DeskLamp({x,z,index,dark}){
+ const dx=[-1.43,-1.43,1.43,-1.43,1.43,1.43][index],dz=index===5?.35:-.52,[px,py]=p(x+dx,1.70,z+dz);
+ const shade=['#50786c','#c0c9bb','#d4a1ae','#526d72','#7d9bb7','#b9aa75'][index],glow=dark?'#fff0bb':shade;
+ return <g className="desk-lamp" data-lamp={index} transform={`translate(${px} ${py})`}>
+ {dark&&<ellipse cx="0" cy="1" rx="23" ry="11" fill="url(#warmDeskGlow)" className="light-pool"/>}
+ <ellipse cy="0" rx="6" ry="3" fill="#52696a"/><path d={index===1?'M0,0 Q-3,-11 0,-17 H-7':index===4?'M0,0 L4,-15':'M0,0 V-15'} stroke="#788f89" strokeWidth="2.4" fill="none"/>
+ {index===0?<rect x="-7" y="-20" width="14" height="8" rx="2.5" fill={glow} className="lamp-shade"/>:index===2?<circle cx="0" cy="-17" r="6" fill={glow} className="lamp-shade"/>:index===3?<rect x="-3" y="-22" width="16" height="4" rx="1.5" fill={glow} className="lamp-shade"/>:index===5?<path d="M-6,-12 Q-6,-23 6,-23 L7,-12Z" fill={glow} className="lamp-shade"/>:<path d={index===1?'M-11,-20 L-2,-20 L2,-13 L-14,-13Z':'M0,-21 L7,-20 L11,-12 L-4,-12Z'} fill={glow} className="lamp-shade"/>}
+ </g>
+}
+const Desk=memo(function Desk({x,z,index,status,time,dark}){const style=DESK_STYLES[index];return <g data-desk-style={style.kind}>
  <Box x={x} z={z+1.55} y={.12} w={.34} d={.34} h={.50} top="#63786a" front="#536356" side="#3c5146"/>
  <Box x={x} z={z+1.55} y={.68} w={.9} d={.82} h={.17} top={style.chair} front={style.leg} side={style.edge}/>
  <Box x={x} z={z+1.94} y={.76} w={.9} d={.18} h={.8} top={style.mat} front={style.chair} side={style.leg}/>
@@ -36,15 +45,16 @@ const Desk=memo(function Desk({x,z,index,status,time}){const style=DESK_STYLES[i
   <MonitorArt x={x+dx} z={z-.315} y={j?2.56:2.80} w={j?.80:1.20} h={j?.46:.70} index={index} secondary={j} status={status} time={time}/>
 
  </g>)}
- <Box x={x-.22} z={z+.36} y={1.65} w={1.1} d={.38} h={.045} top="#e1dfce" front="#adb6a5" side="#9fa997"/>
- {Array.from({length:7},(_,j)=><g key={j}>{line([x-.68+j*.14,1.7,z+.25],[x-.68+j*.14,1.7,z+.47],'#a0aa98',1.2)}</g>)}
- <Box x={x+.64} z={z+.38} y={1.65} w={.24} d={.34} h={.09} top="#78887c" front="#627165" side="#455c50"/>
+ <Box x={x-.22} z={z+.58} y={1.65} w={1.1} d={.26} h={.045} top="#e1dfce" front="#adb6a5" side="#9fa997"/>
+ {Array.from({length:7},(_,j)=><g key={j}>{line([x-.68+j*.14,1.7,z+.48],[x-.68+j*.14,1.7,z+.67],'#a0aa98',1.2)}</g>)}
+ <Box x={x+.64} z={z+.58} y={1.65} w={.24} d={.26} h={.09} top="#78887c" front="#627165" side="#455c50"/>
  <Box x={x+1.24} z={z+.38} y={1.65} w={.39} d={.47} h={.04} top="#f5e9ca" front="#ab9b7e" side="#ab9b7e"/>
  {index===1&&[0,1,2,3].map(j=><Box key={j} x={x+1.05+j*.16} z={z-.34} y={1.65} w={.15} d={.30} h={.32+(j%2)*.09} top={['#608b7b','#d5b67a','#8c705d','#c5cbac'][j]} front={style.edge} side={style.leg}/>)}
  {index===2&&<Box x={x+1.10} z={z+.33} y={1.70} w={.58} d={.43} h={.055} top="#3d5158" front="#bf91b1" side="#925e70"/>}
  {index===3&&<Box x={x+1.35} z={z+.39} y={1.70} w={.33} d={.43} h={.13} top="#b6c8c5" front="#617f7b" side="#465e66"/>}
  {index===4&&<g><Box x={x+1.06} z={z+.33} y={1.70} w={.76} d={.47} h={.04} top="#f5ecd1" front="#8fa9c9" side="#7b9ab3"/>{[0,1,2].map(j=><g key={j}>{line([x+.80,1.75,z+.18+j*.12],[x+1.32,1.75,z+.18+j*.12],'#7899bc',1.4)}</g>)}</g>}
  {index===5&&<g><Box x={x-1.26} z={z-.39} y={1.65} w={.28} d={.28} h={.24} top="#d9c7a5" front="#c5b08b" side="#a89677"/>{[0,1,2].map(j=><ellipse key={j} cx={p(x-1.26,2.10,z-.39)[0]+(j-1)*5} cy={p(x-1.26,2.10,z-.39)[1]+(j%2)*4} rx="5" ry="9" transform={`rotate(${(j-1)*28} ${p(x-1.26,2.10,z-.39)[0]+(j-1)*5} ${p(x-1.26,2.10,z-.39)[1]+(j%2)*4})`} fill={['#78985d','#557e50','#9bb47b'][j]}/>)}</g>}
+ <DeskLamp x={x} z={z} index={index} dark={dark}/>
  <Box x={x-1.29} z={z+.21} y={1.65} w={.16} d={.19} h={.19} top="#52694e" front="#d8cda8" side="#b0a982"/>
  </g>});
 function Bookshelf(){return <g><Box x={-7.1} z={-7.15} y={.1} w={2.9} d={1} h={3.6} top="#526565" front="#e4ece6" side="#bbc9c4"/>
@@ -88,11 +98,11 @@ function Water(){const [px,py]=p(-10.2,2.68,3.1);return <g data-water-dispenser=
  <g transform={`translate(${px} ${py})`}><ellipse cy="32" rx="10" ry="4" fill="#518c9b" opacity=".55"/><path d="M-10,29 Q-12,20 -11,9 Q-10,-1 0,-3 Q10,-1 11,9 L10,29 Q0,35 -10,29Z" fill="#87c7db" opacity=".82" stroke="#75aebe" strokeWidth="1"/><ellipse cy="5" rx="9" ry="3.3" fill="#c2eced" opacity=".70"/>{[11,17,23].map(y=><ellipse key={y} cy={y} rx="10" ry="2.8" fill="none" stroke="#c2e6e7" opacity=".65"/>)}<path d="M-6,7 Q-8,17 -6,25" fill="none" stroke="#e8fbef" opacity=".72" strokeWidth="2"/></g>
  </g>}
 function Person({agent,index,live,selected,onSelect,x,z,phase}){
- const state=live?agent.status:'offline',busy=isBusy(state),available=isAvailable(state),interacting=available&&phase.interacting,moving=phase.moving,activity=phase.social?'talk':phase.activity||agent.spot,sitting=phase.seated===true;
+ const state=live?agent.status:'offline',busy=isBusy(state),available=isAvailable(state),interacting=available&&phase.interacting,moving=phase.moving,activity=phase.spar?'spar':phase.social?'talk':phase.activity||agent.spot,sitting=phase.seated===true;
  const [px,py]=p(x,.045,z),stride=phase.gait||0,walk=moving&&!sitting;
  const skin=['#c68c68','#dba577','#dca47a','#d1a07c','#c88c65','#e1b38a'][index];
- const hair=['#2f302a','#44352b','#4d352b','#372c24','#35392d','#5a4630'][index];
- const shirt=agent.theme;
+ const hair=['#292c2a','#513a29','#4b2731','#9b5934','#212e37','#74533d'][index];
+ const shirt=agent.theme;const workingPose=busy&&sitting;const [deskX,deskZ]=DESK_POSITIONS[index];
  const label=live?STATUS[state]?.label:'Unknown';
  const width=Math.max(62,agent.display_name.length*6+label.length*5+20);
  const sel=selected===agent.agent_id;
@@ -101,9 +111,18 @@ function Person({agent,index,live,selected,onSelect,x,z,phase}){
   <g className="fallback-person-body" opacity={(!live||state==='offline'||state==='stale')?.67:1}>
    {sitting?<g transform="translate(0 -1)"><path d="M-14,-29 L-14,-18 Q-14,-12 -5,-12 L-5,-3 L2,-3 L4,-15 Q8,-21 14,-21 L14,-29Z M6,-25 L12,-17 L12,-7 L19,-7 L19,-18 L16,-29Z" fill="#414e46"/><path d="M-5,-5 L3,-5 L5,0 L-8,0Z M12,-9 L20,-9 L23,-4 L12,-3Z" fill="#303b35"/></g>:<g>{[-1,1].map((side,j)=>{const wave=walk?Math.sin(stride+j*Math.PI):0,lift=walk?Math.max(0,wave)*7:0,dx=walk?Math.cos(stride+j*Math.PI)*8:0,fx=side*7+dx,fy=-lift;return <g key={side}><path d={`M${side*7},-27 Q${side*7+dx*.35},-15 ${fx},${fy-4}`} stroke="#414e46" strokeWidth="9" strokeLinecap="round" fill="none"/><ellipse cx={fx} cy={fy-2} rx="6" ry="3.7" fill="#303b35"/></g>})}</g>}
    <path d="M-15,-42 Q0,-48 15,-42 L17,-25 Q0,-19 -17,-25Z" fill={shirt}/>
-   <g className="fallback-arm a"><path d="M-14,-41 L-21,-28" stroke={shirt} strokeWidth="8" strokeLinecap="round"/><path d="M-21,-28 L-12,-22" stroke={skin} strokeWidth="7" strokeLinecap="round"/></g>
-   <g className="fallback-arm b"><path d="M14,-41 L21,-28" stroke={shirt} strokeWidth="8" strokeLinecap="round"/><path d="M21,-28 L13,-22" stroke={skin} strokeWidth="7" strokeLinecap="round"/></g>
-   <ellipse cy="-54" rx="15" ry="16" fill={skin}/><path d="M-15,-54 Q-18,-69 -4,-71 Q18,-73 16,-53 L9,-60 Q-7,-60 -12,-55Z" fill={hair}/>
+   {workingPose?[-1,1].map((side,j)=>{const mouse=j===1&&Math.sin((phase.time||0)*.65)>.1;const [hx,hy]=p(deskX+(mouse?.68:j===0?-.42:.12),1.84,deskZ+.58);const tx=hx-px,ty=hy-py,ex=(side*13+tx)*.5+side*4,ey=(-41+ty)*.5+4;return <g key={j} className="fallback-keyboard-hand"><path d={`M${side*13},-41 L${ex},${ey}`} stroke={shirt} strokeWidth="7" fill="none" strokeLinecap="round"/><path d={`M${ex},${ey} L${tx},${ty}`} stroke={skin} strokeWidth="6" fill="none" strokeLinecap="round"/><ellipse cx={tx} cy={ty} rx="4.4" ry="3" fill={skin}/></g>}):activity==='spar'&&interacting?<g>{[-1,1].map((side,j)=>{const towards=phase.faceLeft?-1:1,strength=j===1?(phase.punch||0):0,fx=towards*(18+strength*17),fy=-42-strength*2;return <g key={j}><path d={`M${side*13},-41 L${towards*13},-34 L${fx},${fy}`} stroke={shirt} strokeWidth="8" strokeLinecap="round" fill="none"/><circle cx={fx} cy={fy} r="4.5" fill={skin}/></g>})}</g>:<g><g className="fallback-arm a"><path d="M-14,-41 L-21,-28" stroke={shirt} strokeWidth="8" strokeLinecap="round"/><path d="M-21,-28 L-12,-22" stroke={skin} strokeWidth="7" strokeLinecap="round"/></g><g className="fallback-arm b"><path d="M14,-41 L21,-28" stroke={shirt} strokeWidth="8" strokeLinecap="round"/><path d="M21,-28 L13,-22" stroke={skin} strokeWidth="7" strokeLinecap="round"/></g></g>}
+   {index===0&&<g><path d="M-11,-43 L-6,-25 H6 L11,-43" fill="#69584f"/><path d="M0,-42 L-3,-36 L0,-28 L3,-36Z" fill="#f0cfa2"/></g>}
+   {index===1&&<path d="M-10,-32 H10" stroke="#cce1d8" strokeWidth="2"/>}
+   {index===2&&<path d="M-8,-43 Q0,-36 8,-43" stroke="#f8dce4" strokeWidth="3" fill="none"/>}
+   {index===3&&<path d="M-13,-35 H13" stroke="#b97841" strokeWidth="3"/>}
+   {index===4&&<path d="M-9,-43 L-5,-25 H5 L9,-43" fill="#5a7699" stroke="#bdcfe3" strokeWidth="1"/>}
+   {index===5&&<path d="M-8,-43 H8" stroke="#f0ebd5" strokeWidth="3"/>}
+   {index===4&&<ellipse cx="13" cy="-50" rx="7" ry="16" fill={hair}/>}
+   {index===5&&<ellipse cy="-73" rx="9" ry="8" fill={hair}/>}
+   <ellipse cy="-54" rx="15" ry="16" fill={skin}/>
+   <path d={index===1?"M-16,-55 Q-19,-69 -1,-73 Q19,-71 16,-54 L7,-61 L-11,-64Z":index===2?"M-16,-51 Q-19,-70 -2,-72 Q17,-72 17,-51 L17,-43 L10,-43 L12,-60 Q0,-55 -12,-61 L-11,-43 L-16,-43Z":index===3?"M-15,-54 Q-17,-65 -4,-68 L-7,-74 L2,-71 L8,-75 L12,-69 Q18,-64 16,-53 L7,-60Z":"M-15,-54 Q-18,-69 -4,-71 Q18,-73 16,-53 L9,-60 Q-7,-60 -12,-55Z"} fill={hair}/>
+   {(index===2||index===5)&&<g><circle cx="-15" cy="-47" r="2" fill="#ffe2a7"/><circle cx="15" cy="-47" r="2" fill="#ffe2a7"/></g>}
    <g className="fallback-face"><ellipse cx="-6" cy="-52" rx="1.7" ry="2" fill="#35443b"/><ellipse cx="6" cy="-52" rx="1.7" ry="2" fill="#35443b"/><path d="M-3,-46 Q0,-44 3,-46" stroke="#8c594f" fill="none" strokeLinecap="round"/></g>
    {(index===0||index===4)&&<g fill="none" stroke="#4b5548" strokeWidth="1.5"><rect x="-10" y="-56" width="8" height="8" rx="2"/><rect x="2" y="-56" width="8" height="8" rx="2"/><path d="M-2,-52 H2"/></g>}
    {interacting&&['coffee','water'].includes(activity)&&<g className="fallback-mug"><rect x="11" y="-36" width="10" height="12" rx="2" fill="#f5e4be"/><path d="M21,-34 Q29,-34 21,-27" fill="none" stroke="#f8edc9" strokeWidth="2"/></g>}
@@ -131,19 +150,20 @@ export default function OfficeFallback({agents,connection,selected,onSelect,dark
  GLASS_SECTIONS.forEach(([z,d])=>items.push({id:'glass'+z,x:PARTITION_X,z,draw:<GlassPartition z={z} d={d}/>}));
  items.push({id:'meeting-table',x:MEETING_TABLE.x,z:MEETING_TABLE.z,draw:<MeetingTable/>});
  MEETING_CHAIRS.forEach(([x,z],i)=>items.push({id:'meeting-chair'+i,x,z,draw:<MeetingChair x={x} z={z} index={i}/>}));
- desks.forEach(([x,z],i)=>items.push({x,z,draw:<Desk x={x} z={z} index={i} status={live?roster[i].status:"offline"} time={motion.reduced?0:Math.floor(motion.time*2)/2}/>}));
+ desks.forEach(([x,z],i)=>items.push({x,z,draw:<Desk x={x} z={z} index={i} status={live?roster[i].status:"offline"} time={motion.reduced?0:Math.floor(motion.time*2)/2} dark={dark}/>}));
  const availableFlags=roster.map(a=>live&&isAvailable(a.status)&&!motion.reduced);
  availableFlags.forEach((available,i)=>{if(!available)breaks.current.delete(i);else if(!breaks.current.has(i))breaks.current.set(i,motion.time);});
- const visits=socialVisit(motion.time,availableFlags,breaks.current,socialState.current);
+ const idleFlags=roster.map(a=>live&&!motion.reduced&&a.status==="idle");const visits=socialVisit(motion.time,availableFlags,breaks.current,socialState.current,idleFlags);
  const dt=lastTick.current?Math.min(.35,Math.max(0,motion.time-lastTick.current)):0;lastTick.current=motion.time;
- roster.forEach((a,i)=>{const available=availableFlags[i];const phase=visits.get(i)||(available?breakMotion(motion.time-breaks.current.get(i),i):{progress:0,interacting:false,moving:false});const home=HOME_SEATS[i],act=breakActivity(i,phase),spot=phase.social?phase.spot:act.position;const target=available&&(phase.moving&&!phase.returning||phase.interacting)?spot:home;const nav=navigate(paths.current[i],i,target,dt);const [x,z]=nav.position;const visual={...phase,activity:act.kind,gait:nav.gait,line:phase.social?phase.line:phase.elapsed%11<5?act.line:"",moving:nav.moving&&!nav.arrived,interacting:available&&phase.interacting&&nav.arrived,seated:nav.seated};items.push({id:a.agent_id,x,z:z+.1,draw:<Person agent={a} index={i} live={live} selected={selected} onSelect={onSelect} x={x} z={z} phase={visual}/>})});
+ roster.forEach((a,i)=>{const available=availableFlags[i];const phase=visits.get(i)||(available?breakMotion(motion.time-breaks.current.get(i),i):{progress:0,interacting:false,moving:false});const home=HOME_SEATS[i],act=breakActivity(i,phase),spot=phase.social?phase.spot:act.position;const target=available&&(phase.hold||phase.moving&&!phase.returning||phase.interacting)?spot:home;const nav=navigate(paths.current[i],i,target,dt);const [x,z]=nav.position;const visual={...phase,time:motion.time,activity:act.kind,gait:nav.gait,line:phase.social?phase.line:phase.elapsed%11<5?act.line:"",moving:nav.moving&&!nav.arrived,interacting:available&&phase.interacting&&nav.arrived,seated:nav.seated};items.push({id:a.agent_id,x,z:z+.1,draw:<Person agent={a} index={i} live={live} selected={selected} onSelect={onSelect} x={x} z={z} phase={visual}/>})});
  items.sort((a,b)=>a.x+a.z-b.x-b.z);
  return <div className={`fallback-office ${dark?'dark':''}`} data-renderer="2d"><svg viewBox="-20 -55 1060 755" preserveAspectRatio="xMidYMid meet" aria-label="Interactive isometric office, compatibility renderer" onWheel={e=>setView(v=>({...v,zoom:Math.max(.68,Math.min(2.1,v.zoom*(e.deltaY<0?1.07:1/1.07)))}))} onPointerDown={e=>{if(e.target.closest('[role=button]'))return;dragging.current={x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{if(!dragging.current)return;const matrix=e.currentTarget.getScreenCTM();const scale=matrix?1/matrix.a:1020/e.currentTarget.getBoundingClientRect().width;const dx=(e.clientX-dragging.current.x)*scale,dy=(e.clientY-dragging.current.y)*scale;dragging.current={x:e.clientX,y:e.clientY};setView(v=>({...v,x:v.x+dx,y:v.y+dy}))}} onPointerUp={()=>{dragging.current=null}} onPointerCancel={()=>{dragging.current=null}}>
- <defs><linearGradient id="officeBackdrop" x1="0" y1="0" x2="1" y2="1"><stop stopColor={dark?'#314744':'#f7faf8'}/><stop offset="1" stopColor={dark?'#697d72':'#f7faf8'}/></linearGradient><filter id="roomShadow" x="-20%" y="-40%" width="150%" height="180%"><feDropShadow dx="5" dy="15" stdDeviation="14" floodColor="#3d453a" floodOpacity=".35"/></filter></defs>
+ <defs><radialGradient id="warmDeskGlow"><stop stopColor="#ffe7a2" stopOpacity=".9"/><stop offset="1" stopColor="#ffe7a2" stopOpacity="0"/></radialGradient><radialGradient id="coolDeskGlow"><stop stopColor="#8fcfff" stopOpacity=".8"/><stop offset="1" stopColor="#8fcfff" stopOpacity="0"/></radialGradient><linearGradient id="officeBackdrop" x1="0" y1="0" x2="1" y2="1"><stop stopColor={dark?'#162831':'#f7f5ee'}/><stop offset="1" stopColor={dark?'#162831':'#f9f7f0'}/></linearGradient><filter id="roomShadow" x="-20%" y="-40%" width="150%" height="180%"><feDropShadow dx="5" dy="15" stdDeviation="14" floodColor="#3d453a" floodOpacity=".35"/></filter></defs>
  <rect x="-20" y="-55" width="1060" height="755" fill="url(#officeBackdrop)"/>
  <g transform={`translate(${510+view.x} ${335+view.y}) scale(${view.zoom}) translate(-510 -335)`} className={dark?'fallback-night':''}>
  <g filter="url(#roomShadow)"><Box x={0} z={0} y={-.63} w={22.8} d={16.7} h={.66} top="#aebfb8" front="#52696c" side="#455c62"/></g>
  {Array.from({length:11},(_,r)=>Array.from({length:15},(_,j)=>{const x=-11.33+j*1.5,z=-8.25+r*1.5;return poly([[x,.045,z],[x+1.48,.045,z],[x+1.48,.045,z+1.48],[x,.045,z+1.48]],x<PARTITION_X?['#94a9a2','#9eb1a9','#9baeaa'][(r+j)%3]:['#bac9c3','#b2c2bc','#c0ccc6'][(r+j)%3],{key:`${r}-${j}`})}))}
+ {dark&&<g className="night-light-pools" pointerEvents="none">{desks.map(([x,z],i)=>{const [px,py]=p(x,.065,z+.7);return <g key={i}><ellipse cx={px} cy={py} rx="52" ry="33" fill="url(#warmDeskGlow)"/><ellipse cx={px-13} cy={py-7} rx="36" ry="23" fill="url(#coolDeskGlow)"/></g>})}{[[5.95,6.75],[-6.5,3.45]].map(([x,z],i)=><ellipse key={i} cx={p(x,.065,z)[0]} cy={p(x,.065,z)[1]} rx="65" ry="39" fill="url(#warmDeskGlow)"/>)}</g>}
  <Box x={0} z={-8.18} y={.03} w={22.7} d={.26} h={5.65} top="#f9faf6" front="#e6ebe6" side="#b7c8c0"/>
  <Box x={-11.18} z={0} y={.03} w={.28} d={16.5} h={5.65} top="#f9faf6" front="#dfe7e0" side="#c2d0c7"/>
  <Box x={0} z={-8.0} y={.1} w={22.5} d={.11} h={.24} top="#a3b9ae" front="#849b94" side="#718d87"/>
@@ -154,16 +174,22 @@ export default function OfficeFallback({agents,connection,selected,onSelect,dark
  {Array.from({length:6},(_,j)=><g key={j}>{line([-5.4+j*2.84,2.09,-7.78],[-5.4+j*2.84,5.24,-7.78],'#f0f4f1',5)}</g>)}{line([-5.4,3.9,-7.77],[8.8,3.9,-7.77],'#f0f4f1',4)}
  <Box x={1.7} z={-7.79} y={1.94} w={14.7} d={.47} h={.17} top="#e8efeb" front="#bfcec7" side="#9bb5ad"/>
  {Array.from({length:11},(_,row)=>Array.from({length:9},(_,col)=>{const x=-11.0+col*.87+(row%2)*.43,y=.25+row*.45;return x>-3.45?null:poly([[x,y,-7.96],[x+.83,y,-7.96],[x+.83,y+.40,-7.96],[x,y+.40,-7.96]],['#c4c9c3','#d1d4cf','#bcc5c2'][(row+col)%3],{key:`brick${row}-${col}`})}))}
- {[-6.3,5.5].map(x=><g key={x}><Box x={x} z={-7.66} y={5.15} w={2.05} d={.46} h={.56} top="#f9fbf7" front="#edf3ed" side="#b7c9c3"/><Box x={x} z={-7.40} y={5.23} w={1.86} d={.06} h={.10} top="#91a9a2" front="#8c9c95" side="#869c96"/></g>)}
+ {[-9.75,10.02].map(x=><g key={x}><Box x={x} z={-7.65} y={4.95} w={1.62} d={.42} h={.50} top="#f9fbf7" front="#edf3ed" side="#b7c9c3"/><Box x={x} z={-7.39} y={5.02} w={1.43} d={.06} h={.10} top="#91a9a2" front="#8c9c95" side="#869c96"/></g>)}
+ <g transform={`translate(${p(-9.55,4.15,-7.88).join(' ')}) matrix(1 .445 0 1 0 0)`} data-wall-art="cityscape"><rect x="-23" y="-22" width="46" height="36" rx="1" fill="#42585a"/><rect x="-20" y="-19" width="40" height="30" fill="#e9dac0"/><circle cx="10" cy="-11" r="6" fill="#e9a776"/>{Array.from({length:7},(_,j)=>{const h=8+(j*7)%12;return <rect key={j} x={-18+j*5.2} y={8-h} width="4.3" height={h} fill={['#608c98','#385c68','#779e9b'][j%3]}/>})}<rect x="-20" y="8" width="40" height="3" fill="#5c9398"/></g>
  <Box x={-10.98} z={-5.5} y={.1} w={.11} d={2.48} h={3.73} top="#9ab1ac" front="#778e89" side="#607d7b"/>
  <Box x={-10.84} z={-5.5} y={.14} w={.09} d={2.08} h={3.49} top="#c4d2cb" front="#a9beb5" side="#8fa9a4"/>
  <circle cx={p(-10.76,1.8,-4.7)[0]} cy={p(-10.76,1.8,-4.7)[1]} r="3.8" fill="#e4c47e"/>
  <g transform={`translate(${p(-10.95,4.6,-1.80).join(' ')}) matrix(1 -.48 0 1 0 0)`}><rect x="-48" y="-23" width="96" height="46" rx="2" fill="#f3f6ef" stroke="#8ea8a0" strokeWidth="3"/><text x="0" y="-3" textAnchor="middle" fill="#335949" fontSize="10.5" fontWeight="900">KYLE'S DOMAIN</text><text x="0" y="12" textAnchor="middle" fill="#65878b" fontSize="6.4" fontWeight="700" letterSpacing="2">AI WORKSPACE</text></g>
- <g transform={`translate(${p(-10.94,4.63,-5.5).join(' ')}) matrix(1 -.48 0 1 0 0)`}><circle r="14" fill="#e9dfb5" stroke="#8b6946" strokeWidth="3"/><path d="M0,-9 V0 L7,4" fill="none" stroke="#597064" strokeWidth="2" strokeLinecap="round"/></g>
+ <g transform={`translate(${p(-10.94,4.63,-5.5).join(' ')}) matrix(1 -.48 0 1 0 0)`}><circle r="14" fill="#e9dfb5" stroke="#8b6946" strokeWidth="3"/>{Array.from({length:12},(_,i)=><path key={i} d="M0,-11 V-9" transform={`rotate(${i*30})`} stroke="#597064" strokeWidth=".7"/>)}<path d="M0,0 V-6" transform={`rotate(${manilaClock().hour})`} stroke="#365451" strokeWidth="2" strokeLinecap="round"/><path d="M0,0 V-10" transform={`rotate(${manilaClock().minute})`} stroke="#365451" strokeWidth="1.4" strokeLinecap="round"/><path d="M0,1 V-11" transform={`rotate(${manilaClock().second})`} stroke="#ce785f" strokeWidth=".75"/></g>
  <g transform={`translate(${p(-10.95,4.75,5.12).join(' ')}) matrix(1 -.48 0 1 0 0)`}><rect x="-53" y="-22" width="106" height="44" rx="2" fill="#f7faf5" stroke="#86a29b" strokeWidth="2"/><text x="0" y="-2" textAnchor="middle" fill="#365951" fontSize="11" fontWeight="900">MEETING ROOM</text><text x="0" y="12" textAnchor="middle" fontSize="6.5" fill="#78918b" letterSpacing="1.5">COLLABORATION</text></g>
  <Box x={-10.89} z={1.93} y={3.02} w={.08} d={3.0} h={1.56} top="#fffefa" front="#edf4ef" side="#acc2b8"/>
  {Array.from({length:4},(_,j)=><g key={j}>{line([-10.83,4.25-j*.30,.96+j*.1],[-10.83,4.25-j*.30,2.73-j*.12],'#7fa39a',1.4)}</g>)}
  <Carpet x={3.45} z={5.2} w={8.2} d={4.65}/>
- {items.map((o,i)=><g key={o.id||o.draw.type.name+':'+o.x+':'+o.z}>{o.draw}</g>)}
- </g></svg><div className="fallback-badge">◇ &nbsp;2D compatibility view</div></div>;
+ {items.map((o,i)=><g key={o.id||o.draw.type.name+':'+o.x+':'+o.z} className={TEAM.some(t=>t.agent_id===o.id)?"avatar-item":""}>{o.draw}</g>)}
+ </g>
+ {dark&&<g transform={`translate(${510+view.x} ${335+view.y}) scale(${view.zoom}) translate(-510 -335)`} className="night-glow-overlay" pointerEvents="none">
+  {desks.map(([x,z],i)=>{const [px,py]=p(x,.065,z+.7);return <g key={i}><ellipse cx={px} cy={py} rx="47" ry="27" fill="url(#warmDeskGlow)" opacity=".20"/><ellipse cx={px-13} cy={py-7} rx="31" ry="20" fill="url(#coolDeskGlow)" opacity=".19"/><DeskLamp x={x} z={z} index={i} dark={true}/>{DESK_STYLES[i].monitor.map((dx,j)=><MonitorArt key={j} x={x+dx} z={z-.315} y={j?2.56:2.80} w={j?.80:1.20} h={j?.46:.70} index={i} secondary={j} status={live?roster[i].status:"offline"} time={motion.reduced?0:Math.floor(motion.time*2)/2}/>)}</g>})}
+  <ellipse cx={p(5.95,.065,6.75)[0]} cy={p(5.95,.065,6.75)[1]} rx="44" ry="29" fill="url(#warmDeskGlow)" opacity=".28"/>
+ </g>}
+ </svg><div className="fallback-badge">◇ &nbsp;2D compatibility view</div></div>;
 }

@@ -5,12 +5,12 @@ import {TEAM,normalizeStatus,isBusy} from './team';
 
 const url=process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://gvbvxcchjudahplauriy.supabase.co';
 const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_r7HBVj8WwZK-FVAaR5g25g_IuBucV4R';
-const initial=Object.fromEntries(TEAM.map(t=>[t.agent_id,{...t,status:'offline',stage:'No status report yet.',updated_at:null}]));
+const initial=Object.fromEntries(TEAM.map(t=>[t.agent_id,{...t,status:'offline',stage:'No status report yet.',task_label:'',updated_at:null}]));
 const stamp=a=>a?.updated_at?Date.parse(a.updated_at):NaN;
 const isNewer=(a,b)=>Number.isFinite(stamp(a))&&Number.isFinite(stamp(b))&&stamp(a)<=Date.now()&&stamp(b)<=Date.now()&&stamp(a)>stamp(b);
 const normalize=r=>{
   const base=TEAM.find(t=>t.agent_id===r?.agent_id);
-  return base?{...base,display_name:r.display_name||base.display_name,role:r.role||base.role,status:normalizeStatus(r.status),stage:r.stage||'',updated_at:r.updated_at||null}:null;
+  return base?{...base,display_name:r.display_name||base.display_name,role:r.role||base.role,status:normalizeStatus(r.status),stage:r.stage||'',task_label:typeof r.task_label==='string'?r.task_label.slice(0,120):'',updated_at:r.updated_at||null}:null;
 };
 export function useOffice() {
   const [agents,setAgents]=useState(initial);
@@ -39,7 +39,7 @@ export function useOffice() {
       const generationAtStart=generation,sequenceAtStart=sequence;
       controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),15000);
       try{
-        const {data,error:readError}=await client.from('office_agent_status').select('agent_id,display_name,role,status,stage,updated_at').abortSignal(controller.signal);
+        const {data,error:readError}=await client.from('office_agent_status').select('agent_id,display_name,role,status,stage,task_label,updated_at').abortSignal(controller.signal);
         // A snapshot from before the most recent subscription is not proof of a live feed.
         if(disposed||generation!==generationAtStart)return;
         if(readError)throw readError;
