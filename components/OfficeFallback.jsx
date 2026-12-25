@@ -1,9 +1,9 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
-import {TEAM,STATUS,isBusy} from './team';
+import {TEAM,STATUS,isBusy,isAvailable,breakMotion} from './team';
 
 const desks=[[-6.4,1.4],[-7.2,-5.1],[-2.45,-5.1],[2.3,-5.1],[7.05,-5.1],[5.55,.4]];
-const activities=[[3.65,6.7],[-8.7,-1.5],[-8.8,3.15],[9.15,-.6],[-.5,4.7],[7.4,5.85]];
+const activities=[[3.65,6.7],[-8.7,-1.5],[-8.8,3.15],[9.15,-.6],[1.55,5.1],[7.4,5.85]];
 const p=(x,y,z)=>[510+x*27-z*25,390+x*12+z*12-y*33];
 const points=vertices=>vertices.map(v=>p(...v).join(',')).join(' ');
 const poly=(vertices,fill,extra={})=><polygon points={points(vertices)} fill={fill} {...extra}/>;
@@ -39,17 +39,17 @@ function Sofa(){return <g><Box x={3.65} z={7} y={.25} w={3.65} d={1.23} h={.45} 
  <Box x={3.65} z={7.52} y={.64} w={3.6} d={.23} h={.82} top="#8ca98d" front="#63876d" side="#446c56"/>{[-1.7,1.7].map((x,j)=><Box key={j} x={3.65+x} z={7.03} y={.60} w={.27} d={1.18} h={.45} top="#91a88a" front="#5b8069" side="#426a56"/>)}</g>}
 function Coffee(){return <g><Box x={-10.35} z={-1.5} y={.1} w={1.1} d={2.45} h={1.37} top="#d5a975" front="#9b724c" side="#ac845a"/><Box x={-10.35} z={-2.0} y={1.47} w={.64} d={.7} h={.72} top="#657c6d" front="#33493f" side="#4c6659"/><Box x={-10.0} z={-2.0} y={1.50} w={.12} d={.32} h={.36} top="#b2b7a2" front="#657c6d" side="#233d31"/>{[0,1,2].map(j=><Box key={j} x={-10.25} z={-.45-j*.27} y={1.47} w={.19} d={.20} h={.2} top="#73664e" front="#f4e7c9" side="#c7bb9f"/>)}</g>}
 function Water(){return <g><Box x={-10.2} z={3.1} y={.1} w={.83} d={.85} h={1.55} top="#e9e4cf" front="#e0dcc8" side="#b7c2b4"/><Box x={-9.77} z={3.1} y={.90} w={.04} d={.44} h={.47} top="#617e6c" front="#607e6c" side="#638e79"/><Box x={-10.2} z={3.1} y={1.65} w={.53} d={.54} h={.65} top="#b4d9d3" front="#81b9b9" side="#6da7aa"/></g>}
-function Person({agent,index,live,selected,onSelect,x,z}){
- const state=live?agent.status:'offline',busy=isBusy(state),available=state==='idle'||state==='completed';
- const [px,py]=p(x,available?.08:.55,z);
+function Person({agent,index,live,selected,onSelect,x,z,phase}){
+ const state=live?agent.status:'offline',busy=isBusy(state),available=isAvailable(state),interacting=available&&phase.interacting,moving=available&&phase.moving,sitting=!moving&&!interacting||interacting&&agent.spot==='lounge';
+ const [px,py]=p(x,sitting?.55:.08,z);
  const skin=['#c68c68','#dba577','#dca47a','#d1a07c','#c88c65','#e1b38a'][index];
  const hair=['#2f302a','#44352b','#4d352b','#372c24','#35392d','#5a4630'][index];
  const shirt=agent.theme;
- const label=live?(busy?STATUS[state].label:state==='stale'?'Last report':STATUS[state]?.label):'Unknown';
+ const label=live?STATUS[state]?.label:'Unknown';
  const width=Math.max(62,agent.display_name.length*6+label.length*5+20);
  const sel=selected===agent.agent_id;
- return <g transform={`translate(${px} ${py})`} className={`fallback-person ${busy?'working':available?'available':''} ${available?agent.spot:''}`} style={{'--phase':`${index*.11}s`}} onClick={e=>{e.stopPropagation();onSelect(agent.agent_id)}} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onSelect(agent.agent_id)}}} tabIndex="0" role="button" aria-label={`${agent.display_name}, ${label}`}>
-  <ellipse rx="24" ry="9" cy="1" fill={sel?'#f4e1b3':'#454b3e'} opacity={sel?.66:.16} stroke={sel?shirt:'none'} strokeWidth="2"/>
+ return <g transform={`translate(${px} ${py})`} className={`fallback-person ${busy?'working':interacting?'available':moving?'walking':''} ${interacting?agent.spot:''} ${sitting?'seated':''}`} style={{'--phase':`${index*.11}s`}} onClick={e=>{e.stopPropagation();onSelect(agent.agent_id)}} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onSelect(agent.agent_id)}}} tabIndex="0" role="button" aria-label={`${agent.display_name}, ${label}`}>
+  <rect x="-29" y="-76" width="58" height="81" fill="transparent"/><ellipse rx="24" ry="9" cy="1" fill={sel?'#f4e1b3':'#454b3e'} opacity={sel?.66:.16} stroke={sel?shirt:'none'} strokeWidth="2"/>
   <g className="fallback-person-body" opacity={(!live||state==='offline'||state==='stale')?.67:1}>
    <path d="M-14,-29 L-13,-5 Q-10,0 -5,-4 L0,-19 L7,-4 Q12,0 15,-7 L14,-29Z" fill="#414e46"/>
    <path d="M-15,-8 L-6,-8 L-4,-3 L-16,0Z M7,-8 L16,-8 L18,-3 L7,0Z" fill="#303b35"/>
@@ -59,8 +59,8 @@ function Person({agent,index,live,selected,onSelect,x,z}){
    <ellipse cy="-54" rx="15" ry="16" fill={skin}/><path d="M-15,-54 Q-18,-69 -4,-71 Q18,-73 16,-53 L9,-60 Q-7,-60 -12,-55Z" fill={hair}/>
    <ellipse cx="-6" cy="-52" rx="1.7" ry="2" fill="#35443b"/><ellipse cx="6" cy="-52" rx="1.7" ry="2" fill="#35443b"/><path d="M-3,-46 Q0,-44 3,-46" stroke="#8c594f" fill="none" strokeLinecap="round"/>
    {(index===0||index===4)&&<g fill="none" stroke="#4b5548" strokeWidth="1.5"><rect x="-10" y="-56" width="8" height="8" rx="2"/><rect x="2" y="-56" width="8" height="8" rx="2"/><path d="M-2,-52 H2"/></g>}
-   {available&&['coffee','water'].includes(agent.spot)&&<g className="fallback-mug"><rect x="11" y="-36" width="10" height="12" rx="2" fill="#f5e4be"/><path d="M21,-34 Q29,-34 21,-27" fill="none" stroke="#f8edc9" strokeWidth="2"/></g>}
-   {available&&agent.spot==='books'&&<g><path d="M-15,-29 L0,-25 L15,-29 L12,-39 L0,-35 L-12,-39Z" fill="#e9e1b9"/><path d="M0,-35 V-25" stroke="#998956"/></g>}
+   {interacting&&['coffee','water'].includes(agent.spot)&&<g className="fallback-mug"><rect x="11" y="-36" width="10" height="12" rx="2" fill="#f5e4be"/><path d="M21,-34 Q29,-34 21,-27" fill="none" stroke="#f8edc9" strokeWidth="2"/></g>}
+   {interacting&&['books','table'].includes(agent.spot)&&<g><path d="M-15,-29 L0,-25 L15,-29 L12,-39 L0,-35 L-12,-39Z" fill="#e9e1b9"/><path d="M0,-35 V-25" stroke="#998956"/></g>}
   </g>
   <g transform={`translate(${-width/2} -99)`}>
    <path d={`M${width/2-4},20 L${width/2},25 L${width/2+4},20`} fill="#263d34"/>
@@ -72,14 +72,16 @@ function Person({agent,index,live,selected,onSelect,x,z}){
 }
 export default function OfficeFallback({agents,connection,selected,onSelect,dark,command}){
  const [view,setView]=useState({x:0,y:0,zoom:1});const dragging=useRef(null);
+ const [motion,setMotion]=useState({time:0,reduced:true});const breaks=useRef(new Map());
+ useEffect(()=>{const media=window.matchMedia('(prefers-reduced-motion: reduce)');const tick=()=>setMotion({time:performance.now()/1000,reduced:media.matches});tick();const timer=setInterval(tick,200);return()=>clearInterval(timer)},[]);
  useEffect(()=>{if(!command.id)return;setView(v=>command.kind==='reset'?{x:0,y:0,zoom:1}:command.kind==='in'||command.kind==='out'?{...v,zoom:Math.max(.68,Math.min(2.1,v.zoom*(command.kind==='in'?1.15:1/1.15)))}:{...v,x:v.x+(command.kind==='left'?50:-50)})},[command]);
  const live=connection==='live';
  const roster=TEAM.map(t=>agents.find(a=>a.agent_id===t.agent_id)||t);
  const items=[{x:-10,z:-6.9,draw:<Plant x={-10} z={-6.9} size={1.2}/>},{x:10.2,z:-6.7,draw:<Plant x={10.2} z={-6.7}/>},{x:-10.35,z:-1.5,draw:<Coffee/>},{x:-10.2,z:3.1,draw:<Water/>},{x:10.2,z:-2,draw:<Bookshelf/>},{x:9.7,z:6.7,draw:<Plant x={9.7} z={6.7} size={1.3}/>},{x:-10,z:6.75,draw:<Plant x={-10} z={6.75} size={.9}/>},{x:3.65,z:7,draw:<Sofa/>},{x:3.25,z:4.55,draw:<g><Box x={3.25} z={4.55} y={.1} w={.22} d={.22} h={.73} top="#956b49" front="#74573a" side="#614932"/><Box x={3.25} z={4.55} y={.83} w={1.67} d={1.35} h={.10} top="#c9a46d" front="#9d7948" side="#85633d"/><Box x={3.1} z={4.40} y={.94} w={.5} d={.37} h={.06} top="#d5a794" front="#ad7b66" side="#946353"/></g>},{x:6.45,z:7.25,draw:<g><Box x={6.45} z={7.25} y={.08} w={.62} d={.62} h={.08} top="#a38c63" front="#7b6845" side="#685639"/><Box x={6.45} z={7.25} y={.16} w={.08} d={.08} h={2.2} top="#a3875d" front="#795d3d" side="#715d42"/><Box x={6.45} z={7.25} y={2.34} w={.84} d={.84} h={.53} top="#f4e0ad" front="#d4bd8b" side="#c3aa79"/></g>}];
  desks.forEach(([x,z],i)=>items.push({x,z,draw:<Desk x={x} z={z} index={i} active={live&&isBusy(roster[i].status)}/>}));
- roster.forEach((a,i)=>{const available=live&&['idle','completed'].includes(a.status);const [x,z]=available?activities[i]:[desks[i][0],desks[i][1]+1.55];items.push({x,z:z+.1,draw:<Person agent={a} index={i} live={live} selected={selected} onSelect={onSelect} x={x} z={z}/>})});
+ roster.forEach((a,i)=>{const available=live&&isAvailable(a.status)&&!motion.reduced;if(!available)breaks.current.delete(i);else if(!breaks.current.has(i))breaks.current.set(i,motion.time);const phase=available?breakMotion(motion.time-breaks.current.get(i),i):{progress:0,interacting:false,moving:false};const home=[desks[i][0],desks[i][1]+1.55],spot=activities[i];const x=home[0]+(spot[0]-home[0])*phase.progress,z=home[1]+(spot[1]-home[1])*phase.progress;items.push({id:a.agent_id,x,z:z+.1,draw:<Person agent={a} index={i} live={live} selected={selected} onSelect={onSelect} x={x} z={z} phase={phase}/>})});
  items.sort((a,b)=>a.x+a.z-b.x-b.z);
- return <div className={`fallback-office ${dark?'dark':''}`} data-renderer="2d"><svg viewBox="-20 -55 1060 755" preserveAspectRatio="xMidYMid meet" aria-label="Interactive isometric office, compatibility renderer" onWheel={e=>setView(v=>({...v,zoom:Math.max(.68,Math.min(2.1,v.zoom*(e.deltaY<0?1.07:1/1.07)))}))} onPointerDown={e=>{if(e.target.closest('[role=button]'))return;dragging.current={x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{if(!dragging.current)return;const scale=1020/e.currentTarget.getBoundingClientRect().width;setView(v=>({...v,x:v.x+(e.clientX-dragging.current.x)*scale,y:v.y+(e.clientY-dragging.current.y)*scale}));dragging.current={x:e.clientX,y:e.clientY}}} onPointerUp={()=>{dragging.current=null}} onPointerCancel={()=>{dragging.current=null}}>
+ return <div className={`fallback-office ${dark?'dark':''}`} data-renderer="2d"><svg viewBox="-20 -55 1060 755" preserveAspectRatio="xMidYMid meet" aria-label="Interactive isometric office, compatibility renderer" onWheel={e=>setView(v=>({...v,zoom:Math.max(.68,Math.min(2.1,v.zoom*(e.deltaY<0?1.07:1/1.07)))}))} onPointerDown={e=>{if(e.target.closest('[role=button]'))return;dragging.current={x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{if(!dragging.current)return;const matrix=e.currentTarget.getScreenCTM();const scale=matrix?1/matrix.a:1020/e.currentTarget.getBoundingClientRect().width;const dx=(e.clientX-dragging.current.x)*scale,dy=(e.clientY-dragging.current.y)*scale;dragging.current={x:e.clientX,y:e.clientY};setView(v=>({...v,x:v.x+dx,y:v.y+dy}))}} onPointerUp={()=>{dragging.current=null}} onPointerCancel={()=>{dragging.current=null}}>
  <defs><linearGradient id="officeBackdrop" x1="0" y1="0" x2="1" y2="1"><stop stopColor={dark?'#314744':'#e8dfc3'}/><stop offset="1" stopColor={dark?'#697d72':'#b8ad87'}/></linearGradient><filter id="roomShadow" x="-20%" y="-40%" width="150%" height="180%"><feDropShadow dx="5" dy="15" stdDeviation="14" floodColor="#3d453a" floodOpacity=".35"/></filter></defs>
  <rect x="-20" y="-55" width="1060" height="755" fill="url(#officeBackdrop)"/>
  <g transform={`translate(${510+view.x} ${335+view.y}) scale(${view.zoom}) translate(-510 -335)`} className={dark?'fallback-night':''}>
@@ -100,6 +102,6 @@ export default function OfficeFallback({agents,connection,selected,onSelect,dark
  <g transform={`translate(${p(-10.95,4.2,-1.05).join(' ')}) matrix(1 -.48 0 1 0 0)`}><rect x="-57" y="-28" width="114" height="56" rx="2" fill="#eee2bf" stroke="#a68b5b" strokeWidth="3"/><text x="0" y="-3" textAnchor="middle" fill="#335949" fontSize="12" fontWeight="900">KYLE'S DOMAIN</text><text x="0" y="12" textAnchor="middle" fill="#ac7b4a" fontSize="6.4" fontWeight="700" letterSpacing="2">AI WORKSPACE</text></g>
  <g transform={`translate(${p(-10.94,4.35,3.05).join(' ')}) matrix(1 -.48 0 1 0 0)`}><circle r="14" fill="#e9dfb5" stroke="#8b6946" strokeWidth="3"/><path d="M0,-9 V0 L7,4" fill="none" stroke="#597064" strokeWidth="2" strokeLinecap="round"/></g>
  <Carpet x={3.45} z={5.2} w={8.2} d={4.65}/><Carpet x={-6.4} z={2.05} w={4.7} d={4.0} color="#cbb795"/>
- {items.map((o,i)=><g key={o.draw.type.name+':'+o.x+':'+o.z+':'+i}>{o.draw}</g>)}
+ {items.map((o,i)=><g key={o.id||o.draw.type.name+':'+o.x+':'+o.z}>{o.draw}</g>)}
  </g></svg><div className="fallback-badge">◇ &nbsp;2D compatibility view</div></div>;
 }

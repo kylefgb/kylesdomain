@@ -5,7 +5,7 @@ import {useOffice} from '../components/useOffice';
 import {STATUS,isBusy} from '../components/team';
 const OfficeScene=dynamic(()=>import('../components/OfficeScene'),{ssr:false,loading:()=> <div className="scene-loading"><span>✦</span> Opening the office…</div>});
 const fmtTime=d=>d?new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit',hour12:true}).format(new Date(d)):'—';
-const fmtStamp=d=>d?new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:true}).format(new Date(d)):'Not reported';
+const fmtStamp=d=>d&&Number.isFinite(Date.parse(d))?new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:true}).format(new Date(d)):'Not reported';
 export default function Page(){
   const {agents,connection,lastSync,error}=useOffice();
   const [selected,setSelected]=useState('jonatan');
@@ -45,6 +45,6 @@ export default function Page(){
         <div className="feed-note"><span className={hasLive?'signal live':'signal'}/><div><b>{hasLive?'Live status feed':'Status feed offline'}</b><small>Updated: {lastSync?fmtTime(lastSync):'No sync yet'}</small><small>Visual office activities represent reported states.</small></div></div>
       </aside>
     </section>
-    <footer className="footer"><div><strong>KD</strong> <span>Made for the team.</span></div><div className="legend"><span><i style={{background:'#7ddcaa'}}/>Working</span><span><i style={{background:'#f3c170'}}/>Reviewing</span><span><i style={{background:'#a5b3b4'}}/>Idle</span><span><i style={{background:'#778589'}}/>Offline</span></div><div>Supabase Realtime <span>·</span> Philippines</div></footer>
+    <footer className="footer"><div><strong>KD</strong> <span>Made for the team.</span></div><div className="legend">{Object.entries(STATUS).map(([key,s])=><span key={key}><i style={{background:s.color}}/>{s.label}</span>)}<span><i style={{background:'#778589'}}/>Unknown</span></div><div>Supabase Realtime <span>·</span> Philippines</div></footer>
   </main>;
 }

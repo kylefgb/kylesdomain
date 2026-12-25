@@ -2,7 +2,7 @@
 import {useRef,useEffect,useState} from 'react';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {TEAM,STATUS,isBusy} from './team';
+import {TEAM,STATUS,isBusy,isAvailable,breakMotion} from './team';
 import OfficeFallback from './OfficeFallback';
 
 const C={cream:0xe4d7b6,wall:0xdad3b5,wood:0xa97c4e,darkWood:0x553f31,green:0x355d4d,metal:0x3a4b46,light:0xeae6d5,ink:0x233b33,glass:0xaed4cf};
@@ -12,7 +12,7 @@ const ACTIVITIES=[
   {position:[-8.7,-1.5],rotation:Math.PI/2,kind:'coffee'},
   {position:[-8.8,3.15],rotation:Math.PI/2,kind:'water'},
   {position:[9.15,-1.75],rotation:-Math.PI/2,kind:'books'},
-  {position:[-.5,4.7],rotation:-Math.PI/2,kind:'talk'},
+  {position:[1.55,5.1],rotation:-Math.PI/2,kind:'books'},
   {position:[7.4,5.85],rotation:-Math.PI/2,kind:'plant'}
 ];
 function buildOffice(scene){
@@ -225,7 +225,8 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
       renderer.domElement.addEventListener('webglcontextlost',onContextLost);
       renderer.domElement.addEventListener('pointerdown',onDown);renderer.domElement.addEventListener('pointerup',onUp);
       world.current={camera,controls,reset:()=>{camera.position.copy(cameraPosition);camera.zoom=1;controls.target.set(0,1.7,0);camera.updateProjectionMatrix();controls.update();},renderer};
-      const v=new THREE.Vector3(), previous=new Map(), lastFrame={t:0};
+      const v=new THREE.Vector3(), breaks=new Map(), lastFrame={t:0};
+      const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
       function draw(ms){
         if(disposed)return;frame=requestAnimationFrame(draw);const t=ms*.001;const dt=lastFrame.t?Math.min(.06,t-lastFrame.t):.016;lastFrame.t=t;
         const {agents,connection,selected,dark}=latest.current;
@@ -240,8 +241,12 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         const blend=1-Math.exp(-dt*6);
         for(let i=0;i<sceneData.people.length;i++){
           const p=sceneData.people[i],a=agents.find(a=>a.agent_id===p.team.agent_id)||p.team;
-          const status=live?a.status:'offline',working=isBusy(status),available=status==='idle'||status==='completed',location=available?p.activity.position:[p.home[0],p.home[1]+1.55];
-          const targetRotation=available?p.activity.rotation:0;
+          const status=live?a.status:'offline',working=isBusy(status),available=isAvailable(status),home=[p.home[0],p.home[1]+1.55];
+          if(!available||reduced.matches)breaks.delete(i);else if(!breaks.has(i))breaks.set(i,t);
+          const phase=available&&!reduced.matches?breakMotion(t-breaks.get(i),i):{progress:0,interacting:false,moving:false};
+          const location=phase.progress>0&&!phase.returning?p.activity.position:home;
+          if(!available||reduced.matches)p.g.position.set(home[0],.16,home[1]);
+          const targetRotation=location===p.activity.position?p.activity.rotation:0;
           const distance=Math.hypot(location[0]-p.g.position.x,location[1]-p.g.position.z);
           const speed=Math.min(1,dt*3.6/Math.max(.001,distance));
           if(distance>.08){
@@ -256,17 +261,17 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
             p.g.rotation.y+=rotDelta*blend;
           }
           const walking=distance>.1;
-          let sitting=!available&&!walking;
-          if(available&&p.activity.kind==='lounge'&&!walking)sitting=true;
+          const interacting=available&&phase.interacting&&!walking;
+          let sitting=!walking&&(!interacting||p.activity.kind==='lounge');
           p.body.position.y=THREE.MathUtils.lerp(p.body.position.y,sitting?-.26:walking?Math.sin(t*10)*.025:0,blend);
-          p.body.rotation.z=walking?Math.sin(t*9+i)*.035:available?Math.sin(t+i)*.018:0;
-          p.head.rotation.y=THREE.MathUtils.lerp(p.head.rotation.y,available&&p.activity.kind==='talk'?Math.sin(t*1.5)*.2:working?Math.sin(t*.9+i)*.045:0,blend);
-          p.head.rotation.x=THREE.MathUtils.lerp(p.head.rotation.x,working?.065:available&&p.activity.kind==='books'?.24:0,blend);
+          p.body.rotation.z=walking?Math.sin(t*9+i)*.035:interacting&&!reduced.matches?Math.sin(t+i)*.018:0;
+          p.head.rotation.y=THREE.MathUtils.lerp(p.head.rotation.y,interacting&&p.activity.kind==='talk'?Math.sin(t*1.5)*.2:working?Math.sin(t*.9+i)*.045:0,blend);
+          p.head.rotation.x=THREE.MathUtils.lerp(p.head.rotation.x,working?.065:interacting&&p.activity.kind==='books'?.24:0,blend);
           p.arms.forEach(({arm,fore},j)=>{
             let swing=walking?Math.sin(t*10+j*Math.PI)*.52:0;
             let targetX=sitting?.80:swing,targetFore=sitting?.60:0;
-            if(working&&!walking){targetX=1.02+Math.sin(t*12+j*1.5)*.093;targetFore=.55+Math.sin(t*15+j*2)*.115;}
-            else if(available&&!walking){
+            if(working&&!walking&&!reduced.matches){targetX=1.02+Math.sin(t*12+j*1.5)*.093;targetFore=.55+Math.sin(t*15+j*2)*.115;}
+            else if(interacting){
               targetX=.12;targetFore=.20;
               if(p.activity.kind==='coffee'||p.activity.kind==='water'){targetX=j===1?1.03:.25;targetFore=j===1?.86+Math.sin(t*.7)*.28:.25;}
               if(p.activity.kind==='books'){targetX=.85;targetFore=.65;}
@@ -277,12 +282,11 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
             arm.rotation.x=THREE.MathUtils.lerp(arm.rotation.x,targetX,blend);fore.rotation.x=THREE.MathUtils.lerp(fore.rotation.x,targetFore,blend);
           });
           p.legs.forEach(({leg,shin},j)=>{leg.rotation.x=THREE.MathUtils.lerp(leg.rotation.x,sitting?1.44:walking?Math.sin(t*10+j*Math.PI)*.46:0,blend);shin.rotation.x=THREE.MathUtils.lerp(shin.rotation.x,sitting?-1.44:0,blend);});
-          p.mug.visible=available&&!walking&&['coffee','water'].includes(p.activity.kind);
-          p.book.visible=available&&!walking&&p.activity.kind==='books';
+          p.mug.visible=interacting&&['coffee','water'].includes(p.activity.kind);
+          p.book.visible=interacting&&p.activity.kind==='books';
           p.ring.material.opacity=selected===p.team.agent_id ? .90 : working ? .45 : 0;
           p.desk.screenMat.emissiveIntensity=THREE.MathUtils.lerp(p.desk.screenMat.emissiveIntensity,working?1.1+.17*Math.sin(t*4+i):.05,.10);
           p.desk.screenLines.forEach((m,j)=>{m.visible=working||j===0});
-          if(previous.get(p.team.agent_id)!==status){previous.set(p.team.agent_id,status);}
           const label=tags.current[p.team.agent_id];
           if(label){p.g.updateMatrixWorld();v.set(0,2.62+p.body.position.y,0).applyMatrix4(p.g.matrixWorld).project(camera);label.style.left=((v.x*.5+.5)*100)+'%';label.style.top=((-v.y*.5+.5)*100)+'%';label.style.visibility=v.z<1&&v.x>-1.1&&v.x<1.1&&v.y>-1.1&&v.y<1.1?'visible':'hidden';}
         }
@@ -304,7 +308,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
   if(failed)return <OfficeFallback {...{agents,connection,selected,onSelect,dark,command}}/>;
   return <div ref={host} className="scene-container" role="img" aria-label="An isometric 3D office showing six AI teammate avatars and their reported statuses">
     {<div className="scene-labels">
-      {agents.map(a=>{const s=live?a.status:'offline';const busy=isBusy(s);return <div key={a.agent_id} ref={e=>{tags.current[a.agent_id]=e}} className={`scene-tag ${busy?'busy':s==='offline'?'offline':''} ${selected===a.agent_id?'selected':''}`} style={{'--status':STATUS[s]?.color,visibility:'hidden'}}>{busy&&<i/>}{a.display_name}{busy?' · '+STATUS[s].label:s==='stale'?' · Last report':''}</div>})}
+      {agents.map(a=>{const s=live?a.status:'offline';const busy=isBusy(s);return <div key={a.agent_id} ref={e=>{tags.current[a.agent_id]=e}} className={`scene-tag ${busy?'busy':s==='offline'?'offline':''} ${selected===a.agent_id?'selected':''}`} style={{'--status':STATUS[s]?.color,visibility:'hidden'}}>{busy&&<i/>}{a.display_name} · {live?STATUS[s].label:'Unknown'}</div>})}
     </div>}
   </div>;
 }

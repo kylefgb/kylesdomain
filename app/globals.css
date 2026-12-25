@@ -37,3 +37,13 @@
 .scene-wrap:has(.fallback-office) .orbit-hint{display:none}
 .scene-wrap:has(.fallback-office) .pan-hint{display:inline}
 @media(max-width:600px){.fallback-badge{top:7px;bottom:auto}.fallback-office .fallback-person text{font-size:11px}}
+/* Keep controls and accessible roster comfortable on touch screens. */
+.zoom-controls button,.collapse,.control-group select{min-height:44px;min-width:44px}
+.legend{flex-wrap:wrap;row-gap:5px}
+@media(max-width:520px){.room-bottom{flex-wrap:wrap;justify-content:space-between}.zoom-controls{flex-wrap:wrap}.zoom-controls button{min-width:44px;min-height:44px;font-size:17px}.control-group select{font-size:12px}.scene-tag,.scene-tag.busy{font-size:10px}.staff-status{font-size:10px}.staff-identity small{font-size:10px}.scene-caption{font-size:10px}.fallback-office .fallback-person text{font-size:11px}.fallback-office .fallback-person rect[fill='#263d34']{stroke-width:1.4}.staff-list{grid-template-columns:1fr}.staff-row{height:48px}.staff-avatar{width:31px;height:31px}.staff-identity strong{font-size:13px}.staff-identity small,.staff-status{font-size:11px}}
+.fallback-person.walking .fallback-person-body{animation:office-walk .4s ease-in-out infinite alternate}
+.fallback-person.walking .fallback-arm.a{animation:office-gesture .4s ease-in-out infinite alternate}
+.fallback-person.walking .fallback-arm.b{animation:office-gesture .4s ease-in-out infinite alternate-reverse}
+.fallback-person.seated .fallback-person-body{transform:translateY(5px)}
+@keyframes office-walk{to{transform:translateY(-2px) rotate(1deg)}}
+@media(prefers-reduced-motion:reduce){.fallback-person.walking .fallback-person-body,.fallback-person.walking .fallback-arm{animation:none!important}}
