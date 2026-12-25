@@ -128,3 +128,11 @@ html,body{height:100%;margin:0;overflow:hidden;background:#f7faf8}
 @keyframes gentle-blink{0%,92%,100%{transform:scaleY(1)}95%,97%{transform:scaleY(.13)}}
 @keyframes steam-rise{0%,100%{opacity:.30;transform-box:fill-box;transform-origin:center}50%{opacity:.88}}
 @media(prefers-reduced-motion:reduce){.fallback-person .fallback-arm,.fallback-person .fallback-phone,.fallback-person .fallback-face,.fallback-person .fallback-face ellipse,.coffee-steam{animation:none!important}}
+
+.call-meeting{width:100%;border:1px solid #7eac99;border-radius:8px;padding:10px;margin:8px 0;background:#567e6d;color:#fff7e8;font-weight:750}
+.call-meeting:hover{background:#649480}
+.fallback-night{filter:brightness(.51) saturate(.84)}
+.game-controller{animation:controller-tap 1s ease-in-out infinite;transform-origin:0 -25px}
+.trash-paper{animation:gentle-discard 2.1s ease-in-out infinite}
+@keyframes controller-tap{50%{transform:rotate(3deg) translateY(-1px)}}
+@keyframes gentle-discard{50%{transform:translate(-4px,-9px)}}

@@ -46,8 +46,32 @@ export function manilaClock(timestamp=Date.now()){
   const d=new Date(timestamp+8*3600000),h=d.getUTCHours(),m=d.getUTCMinutes(),sec=d.getUTCSeconds();
   return {hour:(h%12+m/60+sec/3600)*30,minute:(m+sec/60)*6,second:sec*6,h,m};
 }
-export function socialVisit(t,available,breaks,state){
-  if(!state.initialized){state.initialized=true;state.next=t+13;state.visit=null;state.round=0;}
+export const GAME_SEATS=[[2.62,6.95],[4.68,6.95]];
+export const GAME_KINDS=['Rally','Puzzle duel','Star arcade','Table tennis'];
+export const TRASH_SPOT=[-8.85,-3.70];
+export const TV_POSITION=[3.65,3.24];
+const near=(a,b)=>a&&b&&Math.hypot(a[0]-b[0],a[1]-b[1])<.12;
+export function socialVisit(t,available,breaks,state,idle=available,positions=[]){
+  if(!state.initialized){state.initialized=true;state.next=t+13;state.visit=null;state.round=0;state.gameNext=t+20;state.gameRound=0;state.game=null;}
+  // Gaming is a visual leisure activity. Only two independently idle coworkers can participate.
+  if(state.game){
+    const g=state.game,eligible=g.pair.every(i=>idle[i]&&available[i]),elapsed=t-g.start;
+    if(!eligible||(!g.playStart&&elapsed>18)){for(const i of g.pair)if(available[i])breaks.set(i,t);state.game=null;state.gameNext=t+40;}
+    else{
+      if(g.playStart==null&&g.pair.every((i,j)=>near(positions[i],GAME_SEATS[j])))g.playStart=t;
+      const playing=g.playStart!=null&&t-g.playStart<20;
+      if(g.playStart!=null&&t-g.playStart>=20)g.returnAt??=t;
+      const returning=g.returnAt!=null;
+      if(returning&&(g.pair.every(i=>near(positions[i],HOME_SEATS[i]))||t-g.returnAt>15)){for(const i of g.pair)if(available[i])breaks.set(i,t);state.game=null;state.gameNext=t+36;}
+      else return new Map(g.pair.map((i,j)=>[i,{social:true,game:true,gameKind:g.kind,spot:GAME_SEATS[j],face:0,interacting:playing,moving:!playing&&(elapsed>=j*.9),hold:elapsed>=j*.9&&!returning,returning,progress:playing?1:0,elapsed:playing?t-g.playStart:elapsed,line:playing&&t-g.playStart<2&&j===0?'Game on!':''}]));
+    }
+  }
+  if(!state.game&&!state.visit&&t>=state.gameNext){
+    const ready=idle.flatMap((ok,i)=>ok&&available[i]&&near(positions[i],HOME_SEATS[i])?[i]:[]);
+    const chance=state.gameRound===0||Math.sin(t*1.23+state.gameRound*3.7)>.0;
+    if(ready.length>=2&&chance){const pair=[ready[state.gameRound%ready.length],ready[(state.gameRound+1)%ready.length]];state.game={pair,start:t,kind:GAME_KINDS[state.gameRound%GAME_KINDS.length],playStart:null};state.gameRound++;return socialVisit(t,available,breaks,state,idle,positions);}
+    state.gameNext=t+7;
+  }
   if(state.visit){
     const v=state.visit,elapsed=t-v.start;
     if(v.pair.some(i=>!available[i])||elapsed>=32){
@@ -68,11 +92,23 @@ export function socialVisit(t,available,breaks,state){
       const a=state.round%ready.length,b=(a+1+(state.round%Math.max(1,ready.length-1)))%ready.length;
       const pair=[ready[a],ready[b]],q=state.round%2===1?deskVisitSpot(pair[0],pair[1]):null;
       state.visit={pair,start:t,round:state.round,desk:!!q,spots:q?[q,HOME_SEATS[pair[1]]]:MEETING_SPOTS};state.round++;
-      return socialVisit(t,available,breaks,state);
+      return socialVisit(t,available,breaks,state,idle,positions);
     }
     state.next=t+2;
   }
   return new Map();
+}
+// Local visual team meeting. Work state is never changed by this choreography.
+export function teamMeeting(t,command,state,positions){
+  if(command?.id&&state.id!==command.id){state.id=command.id;state.start=t;state.seatedAt=null;state.returnAt=null;state.active=true;}
+  if(!state.active)return null;
+  const elapsed=t-state.start;
+  if(state.seatedAt==null&&MEETING_CHAIRS.every((q,i)=>near(positions[i],q)))state.seatedAt=t;
+  if(state.seatedAt!=null&&t-state.seatedAt>=15)state.returnAt??=t;
+  if(state.seatedAt==null&&elapsed>50)state.returnAt??=t;
+  if(state.returnAt!=null&&(HOME_SEATS.every((q,i)=>near(positions[i],q))||t-state.returnAt>25)){state.active=false;return null;}
+  const seated=state.seatedAt!=null&&state.returnAt==null,returning=state.returnAt!=null;
+  return new Map(TEAM.map((_,i)=>[i,{meeting:true,social:true,spot:MEETING_CHAIRS[i],face:i<3?Math.PI:0,interacting:seated,moving:!seated&&(returning||elapsed>=i*1.8),hold:!returning&&elapsed>=i*1.8,returning,elapsed:seated?t-state.seatedAt:elapsed,line:seated&&i===0&&t-state.seatedAt<3?'Team meeting.':''}]));
 }
 export function idleDeskMotion(t,i){
   const cycle=(Math.max(0,t)+i*3.3)%32;
@@ -96,25 +132,26 @@ export const DESK_STYLES=[
   {top:'#abc7d4',edge:'#719cae',leg:'#edf4f0',chair:'#698298',mat:'#a7bdd2',kind:'planning',width:3.52,monitor:[-.40]},
   {top:'#a5bcaf',edge:'#7b9d8b',leg:'#e7f0e9',chair:'#6d8c65',mat:'#b4c2a5',kind:'quality',width:3.52,monitor:[-.40,.88]}
 ];
-export const DESK_POSITIONS=[[-.35,.05],[-.35,-4.9],[4.10,-4.9],[8.55,-4.9],[4.10,.05],[8.55,.05]];
-export const BREAK_SPOTS=[[3.65,6.95],[-8.7,-1.5],[-8.8,3.15],[-7.1,-5.63],[1.55,5.1],[7.4,5.85]];
+export const DESK_POSITIONS=[[-.35,-4.9],[-.35,.05],[4.10,-4.9],[8.55,-4.9],[4.10,.05],[8.55,.05]];
+export const BREAK_SPOTS=[[3.65,6.95],[-8.7,-1.5],[-8.8,3.15],[-7.1,-5.63],[1.55,5.1],[8.85,6.20]];
 export const KITCHEN_SPOTS=[[-8.65,.32],[-8.65,1.50]];
 export function breakActivity(i,phase){
   const cycle=phase.cycle||0;
+  if(cycle>0&&(i+cycle)%5===0)return {kind:'trash',position:TRASH_SPOT,rotation:Math.PI/2,line:'Tidying up.'};
   if((i===2&&cycle%2===0)||(cycle>0&&(i+cycle)%3===0))return cycle%2===0?{kind:'fridge',position:[-8.77,5.14],rotation:Math.PI/2,line:'Let’s get a snack!'}:{kind:'snack',position:KITCHEN_SPOTS[i%2],rotation:Math.PI/2,line:'Snack time!'};
   const kinds=['lounge','coffee','water','books','books','plant'],lines=['A little rest.','Coffee time!','Staying hydrated.','A good read.','Quick reading break.','Time to water the plant!'];
-  return {kind:kinds[i],position:BREAK_SPOTS[i],rotation:[0,Math.PI/2,Math.PI/2,0,-Math.PI/2,-Math.PI/2][i],line:lines[i]};
+  return {kind:kinds[i],position:BREAK_SPOTS[i],rotation:[0,Math.PI/2,Math.PI/2,0,-Math.PI/2,Math.atan2(-(.87),-(.53))][i],line:lines[i]};
 }
 export const HOME_SEATS=DESK_POSITIONS.map(([x,z])=>[x,z+1.55]);
 const rect=(x,z,w,d)=>[x-w/2,z-d/2,x+w/2,z+d/2];
 const furnishing=[
   ...DESK_POSITIONS.map(([x,z],i)=>rect(x,z,DESK_STYLES[i].width,1.55)),
-  rect(-10.35,-1.5,1.1,2.45),rect(-10.3,.77,1.15,1.94),rect(-10.32,4.87,1.13,1.22),rect(-10.2,3.1,.9,.9),
+  rect(-10.35,-1.5,1.1,2.45),rect(-10.28,-3.70,.62,.62),rect(...TV_POSITION,3.02,.48),rect(-10.3,.77,1.15,1.94),rect(-10.32,4.87,1.13,1.22),rect(-10.2,3.1,.9,.9),
   rect(-7.1,-7.15,2.9,1.0),rect(3.65,7,3.65,1.22),
   ...GLASS_SECTIONS.map(([z,d])=>rect(PARTITION_X,z,.16,d)),
   rect(MEETING_TABLE.x,MEETING_TABLE.z,MEETING_TABLE.w,MEETING_TABLE.d),
   ...MEETING_CHAIRS.map(([x,z])=>rect(x,z,.87,.92)),
-  rect(3.25,4.55,1.9,1.9),rect(1.4,6.1,1.1,1.1),
+  rect(3.65,4.65,1.9,1.9),rect(1.4,6.1,1.1,1.1),
   rect(5.95,6.75,.86,.86),rect(6.45,7.25,.7,.7),
   ...[[-10,-6.9],[10.2,-6.7],[9.7,6.7],[-10,6.75]].map(([x,z])=>rect(x,z,.9,.9))
 ];
@@ -139,7 +176,7 @@ const lineClear=(a,b,i)=>{
 };
 // Sofa entry is approached from the unobstructed front; only the assigned seat is a permitted endpoint.
 const sofaSeat=BREAK_SPOTS[0],sofaEntry=[3.65,6.02];
-const seatAccess=[{seat:sofaSeat,entry:sofaEntry},...MEETING_SPOTS.map(([x,z],j)=>({seat:[x,z],entry:[x,z+(j===0?-.90:.90)]}))];
+const seatAccess=[{seat:sofaSeat,entry:sofaEntry},...MEETING_CHAIRS.map(([x,z],j)=>({seat:[x,z],entry:[x,z+(j<3?-.90:.90)]})),...GAME_SEATS.map(([x,z])=>({seat:[x,z],entry:[x,6.02]}))];
 const inSeatLane=(point,seat,entry)=>Math.abs(point[0]-seat[0])<.09&&point[1]>=Math.min(seat[1],entry[1])-.03&&point[1]<=Math.max(seat[1],entry[1])+.03;
 const at=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<.03;
 export function walkPath(start,end,i){
