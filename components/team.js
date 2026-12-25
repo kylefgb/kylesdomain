@@ -132,7 +132,9 @@ export const DESK_STYLES=[
   {top:'#abc7d4',edge:'#719cae',leg:'#edf4f0',chair:'#698298',mat:'#a7bdd2',kind:'planning',width:3.52,monitor:[-.40]},
   {top:'#a5bcaf',edge:'#7b9d8b',leg:'#e7f0e9',chair:'#6d8c65',mat:'#b4c2a5',kind:'quality',width:3.52,monitor:[-.40,.88]}
 ];
-export const DESK_POSITIONS=[[-.35,-4.9],[-.35,.05],[4.10,-4.9],[8.55,-4.9],[4.10,.05],[8.55,.05]];
+// Jonatan occupies the central workstation; Mira takes the former manager row and Nova takes Mira's row.
+// Offset the left desks to widen the entrance and provide a clear route through the glass doorway.
+export const DESK_POSITIONS=[[4.45,.05],[.45,-.70],[.20,-4.9],[8.70,-4.9],[4.45,-4.9],[8.70,.05]];
 export const NAP_SPOT=[-1.55,5.3];
 export const isSofaSeat=p=>[BREAK_SPOTS[0],...GAME_SEATS].some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<.12);
 export const monitorYaw=(i,dx)=>i===0?Math.atan2(-dx,1.94):0;
