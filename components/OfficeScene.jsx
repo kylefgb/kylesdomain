@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {TEAM,STATUS,isBusy,isAvailable,breakMotion,socialVisit,MEETING_SPOTS,DESK_STYLES,DESK_POSITIONS,BREAK_SPOTS,HOME_SEATS,navigate,breakActivity,PARTITION_X,GLASS_SECTIONS,MEETING_TABLE,MEETING_CHAIRS,manilaClock,idleDeskMotion,teamMeeting,GAME_SEATS,TV_POSITION,TRASH_SPOT,agentBreak,isSofaSeat,monitorYaw,navigationPeers,NAP_SPOT,VISITOR_SPAWN,visitorTick,deskMonitorPower,loungeVisit,markTVActivity,TABLE_DROP,COFFEE_TABLE_DROP} from './team';
+import {TEAM,STATUS,isBusy,isAvailable,breakMotion,socialVisit,MEETING_SPOTS,DESK_STYLES,DESK_POSITIONS,BREAK_SPOTS,HOME_SEATS,navigate,breakActivity,PARTITION_X,GLASS_SECTIONS,MEETING_TABLE,MEETING_CHAIRS,manilaClock,idleDeskMotion,teamMeeting,GAME_SEATS,TV_POSITION,TRASH_SPOT,agentBreak,isSofaSeat,monitorYaw,navigationPeers,NAP_SPOT,VISITOR_SPAWN,visitorTick,consumeVisitorHeld,deskMonitorPower,loungeVisit,markTVActivity,TABLE_DROP,COFFEE_TABLE_DROP} from './team';
 import OfficeFallback from './OfficeFallback';
 import {PAMASAHE_LOGO,LOGO_WIDTH,LOGO_HEIGHT} from './pamasaheLogo';
 import {createCityPortal} from './cityPortal';
@@ -684,7 +684,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         camera.layers.enable(1);scene.background=background;renderer.autoClear=autoClear;
       }
       const v=new THREE.Vector3(), breaks=new Map(), socialState={}, meetingState={}, loungeState={}, deskPowers=TEAM.map(()=>({})), paths=sceneData.people.map(()=>({})), lastFrame={t:0};
-      let lastShadow=-Infinity,shadowDark=null,shadowCut=null,perfAt=0,frameSum=0,frameCount=0,fastFrames=0,performanceMode=false,lastDoor=-9,lastLid=-9;
+      let lastShadow=-Infinity,shadowDark=null,shadowCut=null,perfAt=0,frameSum=0,frameCount=0,fastFrames=0,performanceMode=false,lastPerformanceSwitch=-Infinity,lastDoor=-9,lastLid=-9;
       // A cheap, continuously grounded contact shadow for each moving avatar.
       // Slow devices retain the architectural sun shadows but avoid rebuilding the
       // entire shadow map for every moving limb.
@@ -694,7 +694,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
       const movingActors=[...sceneData.people.map(p=>p.g),sceneData.visitor.g];
       const casterMeshes=movingActors.flatMap(g=>{const a=[];g.traverse(o=>{if(o.isMesh&&o.castShadow)a.push(o)});return a;});
       const contactShadows=movingActors.map(g=>{const m=new THREE.Mesh(contactGeo,contactMat);m.rotation.x=-Math.PI/2;m.position.y=.169;m.visible=false;sceneData.room.add(m);return m;});
-      function setPerformanceMode(value){if(performanceMode===value)return;performanceMode=value;for(const m of casterMeshes)m.castShadow=!value;renderer.shadowMap.needsUpdate=true;lastShadow=-Infinity;renderer.domElement.dataset.quality=value?'performance':'quality';}
+      function setPerformanceMode(value){if(performanceMode===value)return;performanceMode=value;lastPerformanceSwitch=performance.now()/1000;for(const m of casterMeshes)m.castShadow=!value;renderer.shadowMap.needsUpdate=true;lastShadow=-Infinity;renderer.domElement.dataset.quality=value?'performance':'quality';}
       renderer.domElement.dataset.quality='quality';renderer.domElement.dataset.staticDrawsSaved=String(sceneData.staticSaved||0);
       const colorDay=new THREE.Color(0xe2c8a6),colorNight=new THREE.Color(0x162831),sunDay=new THREE.Color(0xffc783),sunNight=new THREE.Color(0x8aa8cc),ambDay=new THREE.Color(0xffd6a1),ambNight=new THREE.Color(0x7595b4);
       const footScratch=new THREE.Vector3(),destination=new THREE.Vector3(),elbowScratch=new THREE.Vector3(),segmentScratch=new THREE.Vector3(),axisY=new THREE.Vector3(0,1,0),inverseBody=new THREE.Matrix4();let clockSecond=-1,boardMinute=-1,boardAgents=null,boardConnection='',boardStamp='';
@@ -737,7 +737,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         const reservedSeats=[...visits.values()].flatMap(p=>p.spot&&!p.returning?[p.spot]:[]);
         if(availableFlags[0]&&!visits.has(0)){const ph=agentBreak(t-breaks.get(0),0,agents.find(a=>a.agent_id==='jonatan')?.status);if((ph.moving||ph.interacting)&&!ph.returning&&breakActivity(0,ph).kind==='lounge')reservedSeats.push(BREAK_SPOTS[0]);}
         const direction=kind=>{const vec=new THREE.Vector3();if(kind==='left'||kind==='right')vec.setFromMatrixColumn(camera.matrix,0).multiplyScalar(kind==='left'?-1:1);else camera.getWorldDirection(vec).multiplyScalar(kind==='down'?-1:1);vec.y=0;vec.normalize();return [vec.x,vec.z];};
-        const visitorNav=visitorTick(visitorState,visitorMode,visitorCommand,t,visitorDt,positions,false,direction,[...(visitorHeld?.current?.values()||[])],{meeting:!!meetingMap,reserved:reservedSeats});
+        const visitorNav=visitorTick(visitorState,visitorMode,visitorCommand,t,visitorDt,positions,false,direction,consumeVisitorHeld(visitorHeld?.current,visitorDt),{meeting:!!meetingMap,reserved:reservedSeats});
         const vp=sceneData.visitor;vp.g.visible=!!visitorNav;
         if(visitorNav){vp.g.position.set(visitorNav.position[0],.16,visitorNav.position[1]);const angle=((visitorNav.face-vp.g.rotation.y+Math.PI*3)%(2*Math.PI))-Math.PI;vp.g.rotation.y+=angle*blend;
           const stride=reduced.matches?0:visitorNav.gait,sit=visitorNav.seatAmount||0;
@@ -843,7 +843,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         for(const {light} of sceneData.lights)light.visible=false;
         const lightChanged=lightField.update(dark,t);
         renderCached(dark,lightChanged,performanceMode,cut);
-        if(elapsed>0&&elapsed<4){frameSum+=elapsed;frameCount++;}if(t-perfAt>2&&frameCount>2){const ms=1000*frameSum/frameCount;renderer.domElement.dataset.frameMs=ms.toFixed(1);renderer.domElement.dataset.renderCalls=String(renderer.info.render.calls);renderer.domElement.dataset.triangles=String(renderer.info.render.triangles);renderer.domElement.dataset.renderDpr=renderDpr.toFixed(2);if(ms>60){setPerformanceMode(true);fastFrames=0;if(renderDpr>.60){renderDpr=Math.max(.60,renderDpr*.90);renderer.setPixelRatio(renderDpr);}}else if(ms<32){fastFrames++;if(renderDpr<maxDpr&&fastFrames>=6){renderDpr=Math.min(maxDpr,renderDpr*1.08);renderer.setPixelRatio(renderDpr);fastFrames=0;}else if(renderDpr>=maxDpr&&fastFrames>=5&&!performanceMode){fastFrames=0;}}else fastFrames=0;perfAt=t;frameSum=0;frameCount=0;}
+        if(elapsed>0&&elapsed<4){frameSum+=elapsed;frameCount++;}if(t-perfAt>2&&frameCount>2){const ms=1000*frameSum/frameCount;renderer.domElement.dataset.frameMs=ms.toFixed(1);renderer.domElement.dataset.renderCalls=String(renderer.info.render.calls);renderer.domElement.dataset.triangles=String(renderer.info.render.triangles);renderer.domElement.dataset.renderDpr=renderDpr.toFixed(2);if(ms>60){setPerformanceMode(true);fastFrames=0;if(renderDpr>.60){renderDpr=Math.max(.60,renderDpr*.90);renderer.setPixelRatio(renderDpr);}}else if(ms<32){fastFrames++;if(renderDpr<maxDpr&&fastFrames>=6){renderDpr=Math.min(maxDpr,renderDpr*1.08);renderer.setPixelRatio(renderDpr);fastFrames=0;}else if(renderDpr>=maxDpr&&fastFrames>=6&&performanceMode&&t-lastPerformanceSwitch>=45){setPerformanceMode(false);fastFrames=0;}else if(renderDpr>=maxDpr&&!performanceMode){fastFrames=0;}}else fastFrames=0;perfAt=t;frameSum=0;frameCount=0;}
 
       }
       frame=requestAnimationFrame(draw);

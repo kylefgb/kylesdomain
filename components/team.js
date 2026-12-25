@@ -306,6 +306,11 @@ export function moveVisitorDirect(nav,vector,dt,peers=[]){
 export const VISITOR_SEATS={sofa:{seat:BREAK_SPOTS[0],entry:sofaEntry,face:0,label:'Sitting on the sofa',sofa:true},...Object.fromEntries(MEETING_CHAIRS.map((seat,i)=>['chair'+i,{seat,entry:[seat[0],seat[1]+(i<3?-.90:.90)],face:i<3?Math.PI:0,label:'Sitting in the meeting room'}]))};
 const getVisitorSeat=q=>Object.values(VISITOR_SEATS).find(v=>at(q,v.seat)||(!clearFloor(...q,visitorIndex)&&inSeatLane(q,v.seat,v.entry)));
 const seatIsFree=(seat,peers,reserved=[])=>peers.every(q=>!q||Math.hypot(q[0]-seat.seat[0],q[1]-seat.seat[1])>=.78)&&!reserved.some(q=>q&&Math.hypot(q[0]-seat.seat[0],q[1]-seat.seat[1])<.30);
+// Consume input only on a real movement tick. The release handler can offer a
+// single step for taps that fell entirely between slow mobile render frames.
+export function consumeVisitorHeld(entries,dt){
+  const dirs=[];for(const value of entries?.values()||[]){if(typeof value==='string'){dirs.push(value);continue;}if(value?.direction){dirs.push(value.direction);if(dt>0)value.consumed=true;}}return dirs;
+}
 export function visitorTick(state,enabled,command,t,dt,positions,sleeping,delta,held=[],options={}){
  if(!enabled){state.active=false;state.request=null;state.pending=null;state.fixture=null;state.action=null;state.seat=null;state.exitSeat=null;state.queued=null;return null;}
  const peers=navigationPeers(positions,visitorIndex,sleeping);
