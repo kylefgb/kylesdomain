@@ -41,6 +41,17 @@ function buildOffice(scene){
     const x=-10.58+col*1.5,z=-7.5+row*1.5,west=x<PARTITION_X;
     box(room,1.48,.055,1.48,x,.135,z,west?[0x94a9a2,0x9eb1a9,0x9baeaa][(row+col)%3]:[0xbac9c3,0xb2c2bc,0xc0ccc6][(row+col)%3],{shadow:false});
   }
+  // Window-shaped morning sunbeams across the employee floor.
+  const morningPatches=group(room);morningPatches.name='Golden morning floor light';
+  for(let j=0;j<5;j++){
+    const x=-1.65+j*2.45,z0=-7.46,z1=-2.55,shift=-1.05,width=1.88;
+    const pts=[x,z0,x+width,z0,x+width+shift,z1,x+shift,z1];
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute([pts[0],.169,pts[1],pts[2],.169,pts[3],pts[4],.169,pts[5],pts[6],.169,pts[7]],3));
+    geo.setIndex([0,2,1,0,3,2]);geo.computeVertexNormals();
+    const mat=new THREE.MeshBasicMaterial({color:0xffc77e,transparent:true,opacity:.27,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2});
+    morningPatches.add(new THREE.Mesh(geo,mat));
+  }
   // Architectural envelope, baseboards and caps.
   box(room,22.7,5.9,.28,0,3.02,-8.15,C.wall,{shadow:false});
   box(room,.28,5.9,16.35,-11.2,3.02,0,C.wall,{shadow:false});
@@ -302,7 +313,7 @@ function buildOffice(scene){
   const people=TEAM.map(character);
   const wallBack=room.children.filter(o=>o.position.z < -7.30&&o.position.y>=.18);
   const wallLeft=room.children.filter(o=>o.position.x < -10.60&&o.position.y>=.18);
-  return {people,sky,room,loungeShade,lights,shades,hourHand,minuteHand,secondHand,wallBack,wallLeft};
+  return {people,sky,room,loungeShade,lights,shades,hourHand,minuteHand,secondHand,wallBack,wallLeft,morningPatches};
 }
 
 export default function OfficeScene({agents,connection,selected,onSelect,dark,command}){
@@ -319,11 +330,11 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
       const cameraPosition=new THREE.Vector3(27,29,31);
       camera=new THREE.OrthographicCamera(-15,15,12,-12,.1,150);
       renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.7));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;el.prepend(renderer.domElement);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.7));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;el.prepend(renderer.domElement);
       camera.position.copy(cameraPosition);camera.lookAt(0,1.5,0);
       controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1.7,0);controls.enableDamping=true;controls.dampingFactor=.065;controls.minZoom=.64;controls.maxZoom=2.1;controls.minPolarAngle=.38;controls.maxPolarAngle=1.20;controls.minAzimuthAngle=-Infinity;controls.maxAzimuthAngle=Infinity;controls.enablePan=true;controls.screenSpacePanning=true;controls.update();
-      ambient=new THREE.HemisphereLight(0xf9e6c0,0x7d9b8d,2.25);scene.add(ambient);
-      sun=new THREE.DirectionalLight(0xf5f8ef,3.0);sun.position.set(-3,23,14);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-18;sun.shadow.camera.right=18;sun.shadow.camera.top=16;sun.shadow.camera.bottom=-16;sun.shadow.camera.near=.5;sun.shadow.camera.far=65;sun.shadow.bias=-.0006;sun.shadow.normalBias=.04;scene.add(sun);
+      ambient=new THREE.HemisphereLight(0xffd6a1,0xaa947a,1.4);scene.add(ambient);
+      sun=new THREE.DirectionalLight(0xffc783,3.0);sun.position.set(8,18,-13);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-18;sun.shadow.camera.right=18;sun.shadow.camera.top=16;sun.shadow.camera.bottom=-16;sun.shadow.camera.near=.5;sun.shadow.camera.far=65;sun.shadow.bias=-.0006;sun.shadow.normalBias=.04;scene.add(sun);
       fill=new THREE.DirectionalLight(0xc5dfeb,.65);fill.position.set(14,8,-5);scene.add(fill);
       sceneData=buildOffice(scene);
       const resize=()=>{let w=Math.max(el.clientWidth,1),h=Math.max(el.clientHeight,1);let aspect=w/h;let vertical= Math.max(23.3,32.4/aspect);camera.left=-vertical*aspect/2;camera.right=vertical*aspect/2;camera.top=vertical/2;camera.bottom=-vertical/2;camera.updateProjectionMatrix();renderer.setSize(w,h,false);};
@@ -341,15 +352,15 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         if(disposed)return;frame=requestAnimationFrame(draw);const t=ms*.001;const dt=lastFrame.t?Math.min(.06,t-lastFrame.t):.016;lastFrame.t=t;
         const {agents,connection,selected,dark}=latest.current;
         const live=connection==='live';
-        const dayTint=new THREE.Color(dark?0x162831:0xf7f5ee);
+        const dayTint=new THREE.Color(dark?0x162831:0xf8ead2);
         scene.background.copy(dayTint);scene.fog.color.copy(scene.background);
-        ambient.intensity=dark?.27:1.65;
-        sun.intensity=dark?.13:2.35;
-        sun.color.lerp(new THREE.Color(dark?0x8aa8cc:0xffe1b6),.075);
+        ambient.intensity=dark?.27:1.35;
+        sun.intensity=dark?.13:2.55;
+        sun.color.lerp(new THREE.Color(dark?0x8aa8cc:0xffc783),.075);
         sceneData.sky.material.color.lerp(new THREE.Color(dark?0x19394e:0x91d0df),.075);
-        sceneData.sky.material.emissiveIntensity=dark?.04:.22;
-        fill.intensity=dark?.13:.52;
-        ambient.color.lerp(new THREE.Color(dark?0x7595b4:0xffe6c2),.075);
+        sceneData.sky.material.emissiveIntensity=dark?.04:.22;sceneData.morningPatches.visible=!dark;
+        fill.intensity=dark?.13:.38;
+        ambient.color.lerp(new THREE.Color(dark?0x7595b4:0xffd6a1),.075);
         for(const {light,power} of sceneData.lights)light.intensity=dark?power:0;
         for(const mat of sceneData.shades)mat.emissiveIntensity=dark?.85:.02;
         const clock=manilaClock();sceneData.hourHand.rotation.y=-clock.hour*Math.PI/180;sceneData.minuteHand.rotation.y=-clock.minute*Math.PI/180;sceneData.secondHand.rotation.y=-clock.second*Math.PI/180;

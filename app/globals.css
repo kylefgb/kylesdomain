@@ -106,3 +106,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:#f7faf8}
 .office-flyout .staff-row:has(.agent-task){height:auto;min-height:52px}.office-flyout .agent-task{color:#e0e9dd;font-size:10px;line-height:1.25;white-space:normal}.detail-task{margin-top:9px;color:#bcd1c6;font-size:11px}.detail-task p{margin-top:3px;color:#f3efe1}
 
 .night-glow-overlay .monitor-illustration{filter:drop-shadow(0 0 5px #b4e1ff);opacity:.92}.night-glow-overlay .lamp-shade{filter:drop-shadow(0 0 7px #ffdeb0)}
+
+/* Visibly warm daylight, independent of the existing night lighting. */
+.immersive-office.day,.immersive-office.day .fallback-office{background:#f8ead2}
+.fallback-morning{filter:sepia(.20) saturate(1.10)}
