@@ -2,7 +2,7 @@
 import {useRef,useEffect,useState} from 'react';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {TEAM,STATUS,isBusy,isAvailable,breakMotion,socialVisit,MEETING_SPOTS,DESK_STYLES,DESK_POSITIONS,BREAK_SPOTS,HOME_SEATS,navigate} from './team';
+import {TEAM,STATUS,isBusy,isAvailable,breakMotion,socialVisit,MEETING_SPOTS,DESK_STYLES,DESK_POSITIONS,BREAK_SPOTS,HOME_SEATS,navigate,breakActivity} from './team';
 import OfficeFallback from './OfficeFallback';
 import {SCREEN_W,SCREEN_H,drawScreen} from './screenArt';
 
@@ -95,10 +95,34 @@ function buildOffice(scene){
   box(coffee,.68,.77,.62,-.5,2.01,0,C.metal);box(coffee,.58,.20,.69,-.5,2.31,.02,0x354741);box(coffee,.45,.39,.04,-.5,1.89,.34,0x232e29);
   for(let j=0;j<3;j++)cylinder(coffee,.12,.08,.17,.25+j*.26,1.72,.08,0xf2ead5);
   cylinder(coffee,.14,.13,.33,.88,1.80,-.15,0x637b66);
-  // Water dispenser.
+  // Compact kitchenette: cabinet, stone worktop, microwave, sink, fruit and fridge.
+  const kitchen=group(room,-10.3,0,.77);kitchen.rotation.y=Math.PI/2;
+  box(kitchen,1.94,1.35,1.10,0,.8,0,0x9ba98c);
+  box(kitchen,1.96,.16,1.15,0,1.54,0,0xeaddc3);
+  for(const xx of [-.46,.46]){box(kitchen,.87,.96,.06,xx,.81,.57,0xb7c2a5);box(kitchen,.25,.055,.075,xx,1.16,.63,0x647764);}
+  box(kitchen,.84,.57,.67,-.47,1.91,-.12,0x60716b);box(kitchen,.63,.40,.055,-.51,1.91,.24,0x243936);box(kitchen,.12,.39,.05,-.06,1.91,.24,0xd9e4d8);
+  cylinder(kitchen,.08,.08,.08,-.06,1.85,.29,0xcbbd90);
+  box(kitchen,.73,.035,.57,.51,1.64,.03,0x849a94);box(kitchen,.61,.04,.43,.51,1.665,.03,0x536b65);
+  box(kitchen,.07,.27,.07,.51,1.79,-.23,0xb6c5bd);box(kitchen,.07,.07,.28,.51,1.94,-.13,0xb6c5bd);
+  cylinder(kitchen,.23,.15,.10,.48,1.72,.43,0xdcc8a2);
+  for(let j=0;j<4;j++)sphere(kitchen,.10,.36+(j%2)*.14,1.83+(j%2)*.04,.35+Math.floor(j/2)*.13,[0xcb7862,0xe3b760,0x8eaa60,0xbc875f][j]);
+  const fridge=group(room,-10.32,0,4.87);fridge.rotation.y=Math.PI/2;
+  box(fridge,1.15,2.75,1.10,0,1.5,0,0xd9ddd0);box(fridge,1.10,1.76,.08,0,1.08,.57,0xe6ebdd);box(fridge,1.10,.77,.08,0,2.40,.57,0xe1e6d9);
+  box(fridge,.06,.48,.08,.42,1.42,.66,0x70847b);box(fridge,.06,.29,.08,.42,2.41,.66,0x70847b);
+  // Water dispenser: translucent blue jug, molded ridges, tap controls and recessed cup tray.
   const water=group(room,-10.12,0,3.12);water.rotation.y=Math.PI/2;
-  box(water,.8,1.55,.8,0,.91,0,0xeae6d5);box(water,.48,.36,.04,0,1.35,.42,C.green);box(water,.48,.05,.45,0,.94,.35,0x8caa98);
-  cylinder(water,.29,.33,.60,0,1.99,0,0x89bfc2,14);sphere(water,.28,0,2.28,0,0xa6d6d5,1,.65,1);
+  box(water,.86,1.49,.82,0,.89,0,0xe9ece1);box(water,.88,.15,.84,0,1.66,0,0xd4e0d6);
+  box(water,.55,.48,.075,0,1.13,.43,0x394e4b);
+  box(water,.54,.075,.40,0,.88,.50,0x8da39a);
+  for(let j=0;j<5;j++)box(water,.46,.012,.024,0,.924,.35+j*.07,0x526c66);
+  for(let j=0;j<2;j++){const xx=j?.16:-.16;box(water,.14,.12,.15,xx,1.42,.48,j?0x5f99c0:0xca746b);box(water,.07,.15,.085,xx,1.29,.49,0xb7c9c2);}
+  box(water,.55,.36,.07,0,.54,.44,0xd0d9cd);box(water,.25,.045,.07,0,.67,.49,0x82978a);
+  const jugMat=new THREE.MeshStandardMaterial({color:0x82c5d9,roughness:.15,transparent:true,opacity:.78,metalness:.04});
+  const jug=new THREE.Mesh(new THREE.CylinderGeometry(.28,.31,.65,24),jugMat);jug.position.set(0,2.13,0);water.add(jug);
+  const shoulders=new THREE.Mesh(new THREE.SphereGeometry(.30,20,10),jugMat);shoulders.scale.set(1,.48,1);shoulders.position.set(0,2.46,0);water.add(shoulders);
+  cylinder(water,.105,.12,.15,0,1.74,0,0x6d9eab);
+  for(let j=0;j<3;j++){const band=new THREE.Mesh(new THREE.TorusGeometry(.297,.015,6,24),new THREE.MeshStandardMaterial({color:0xa9dce6,transparent:true,opacity:.75}));band.rotation.x=Math.PI/2;band.position.set(0,1.93+j*.18,0);water.add(band);}
+  cylinder(water,.10,.08,.14,.29,1.77,.24,0xf8f2e1);
   // Lounge area: rug, sofa facing desk, round coffee table, pouf, lamp.
   box(room,8.0,.055,4.7,3.4,.18,5.1,0x849d83);
   box(room,7.7,.065,4.4,3.4,.19,5.1,0x9caf91);
@@ -198,11 +222,14 @@ function buildOffice(scene){
       box(leg,.23,.42,.27,0,-.18,0,trouser);
       const shin=group(leg,0,-.36,0);box(shin,.21,.39,.23,0,-.17,0,trouser);box(shin,.25,.14,.38,0,-.37,-.09,0x363a35);legs.push({leg,shin});
     }
-    const mug=cylinder(body,.10,.08,.20,.46,1.08,-.1,0xf1e2ba);mug.visible=false;
+    const held=group(arms[1].fore,0,-.26,-.04);
+    const mug=cylinder(held,.10,.08,.20,0,-.04,-.10,0xf1e2ba);mug.visible=false;
+    const snack=group(held,0,-.06,-.1);box(snack,.26,.08,.18,0,0,0,0xc78e56);box(snack,.25,.035,.18,0,.06,0,0x8ca762);box(snack,.26,.055,.18,0,.11,0,0xe8bf79);snack.visible=false;
+    const can=group(held,0,-.05,-.10);cylinder(can,.105,.12,.19,0,0,0,0x6c9c8c);box(can,.05,.24,.05,0,.02,-.17,0x6c9c8c).rotation.x=-.85;can.visible=false;
     const book=box(body,.48,.07,.30,0,1.23,-.46,0xb4b67f);book.visible=false;book.rotation.x=.4;
     const ring=new THREE.Mesh(new THREE.RingGeometry(.48,.56,26),new THREE.MeshBasicMaterial({color:t.theme,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.position.y=.024;g.add(ring);
     g.traverse(o=>{if(o.isMesh)o.userData.agent_id=t.agent_id});
-    return {g,body,head,arms,legs,ring,mug,book,desk:desks[i],home:DESKS[i],activity:ACTIVITIES[i],team:t};
+    return {g,body,head,arms,legs,ring,mug,book,snack,can,desk:desks[i],home:DESKS[i],activity:ACTIVITIES[i],team:t};
   };
   const people=TEAM.map(character);
   return {people,sky,room,loungeShade};
@@ -259,43 +286,47 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
           const p=sceneData.people[i],a=agents.find(a=>a.agent_id===p.team.agent_id)||p.team;
           const status=live?a.status:'offline',working=isBusy(status),available=isAvailable(status),home=[p.home[0],p.home[1]+1.55];
           const phase=visits.get(i)||(available&&!reduced.matches?breakMotion(t-breaks.get(i),i):{progress:0,interacting:false,moving:false});
-          const spot=phase.social?MEETING_SPOTS[phase.side]:p.activity.position;
-          const activity=phase.social?'talk':p.activity.kind;
+          const act=breakActivity(i,phase);
+          const spot=phase.social?phase.spot:act.position;
+          const activity=phase.social?'talk':act.kind;
           const location=available&&!reduced.matches&&(phase.moving&&!phase.returning||phase.interacting)?spot:home;
           const oldX=p.g.position.x,oldZ=p.g.position.z;
           const nav=navigate(paths[i],i,location,dt);
           p.g.position.set(nav.position[0],.16,nav.position[1]);
-          const targetRotation=nav.moving?Math.atan2(-(nav.position[0]-oldX),-(nav.position[1]-oldZ)):nav.arrived&&location===spot?(phase.social?(phase.side===0?-Math.PI/2:Math.PI/2):p.activity.rotation):0;
+          const targetRotation=nav.moving?nav.heading:nav.arrived&&location===spot?(phase.social?phase.face:act.rotation):0;
           const rotDelta=((targetRotation-p.g.rotation.y+Math.PI*3)%(2*Math.PI))-Math.PI;
           p.g.rotation.y+=rotDelta*blend;
-          const walking=nav.moving&&!nav.arrived;
+          const walking=nav.moving&&!nav.arrived;const gait=nav.gait;
           const interacting=available&&phase.interacting&&nav.arrived;
           const sitting=nav.seated&&!walking;
-          p.body.position.y=THREE.MathUtils.lerp(p.body.position.y,sitting?-.26:walking?Math.sin(t*10)*.025:0,blend);
-          p.body.rotation.z=walking?Math.sin(t*9+i)*.035:interacting&&!reduced.matches?Math.sin(t+i)*.018:0;
+          p.body.position.y=THREE.MathUtils.lerp(p.body.position.y,sitting?-.26:-.29+(walking?Math.abs(Math.sin(gait))*.028:0),blend);
+          p.body.rotation.z=walking?Math.sin(gait)*.026:interacting&&!reduced.matches?Math.sin(t+i)*.018:0;
           p.head.rotation.y=THREE.MathUtils.lerp(p.head.rotation.y,interacting&&activity==='talk'?Math.sin(t*1.5)*.2:working?Math.sin(t*.9+i)*.045:0,blend);
           p.head.rotation.x=THREE.MathUtils.lerp(p.head.rotation.x,working?.065:interacting&&activity==='books'?.24:interacting&&activity==='talk'?Math.sin(t*3+i)*.15:0,blend);
           p.arms.forEach(({arm,fore},j)=>{
-            let swing=walking?Math.sin(t*10+j*Math.PI)*.52:0;
+            let swing=walking?Math.sin(gait+j*Math.PI)*.58:0;
             let targetX=sitting?.80:swing,targetFore=sitting?.60:0;
             if(working&&!walking&&!reduced.matches){targetX=1.02+Math.sin(t*12+j*1.5)*.093;targetFore=.55+Math.sin(t*15+j*2)*.115;}
             else if(interacting){
               targetX=.12;targetFore=.20;
-              if(activity==='coffee'||activity==='water'){targetX=j===1?1.03:.25;targetFore=j===1?.86+Math.sin(t*.7)*.28:.25;}
+              if(activity==='coffee'||activity==='water'||activity==='snack'){const sip=.5+.5*Math.sin(t*2.1);targetX=j===1?.65+.55*sip:.25;targetFore=j===1?.50+.90*sip:.25;}
               if(activity==='books'){targetX=.85;targetFore=.65;}
-              if(activity==='talk'){targetX=j===1?.75+Math.sin(t*3)*.34:.18;targetFore=.50;}
-              if(activity==='plant'){targetX=.68+Math.sin(t*1.6)*.17;targetFore=.6;}
+              if(activity==='talk'){targetX=phase.speaking&&j===1?.75+Math.sin(t*4)*.44:.22;targetFore=phase.speaking?.70:.28;}
+              if(activity==='plant'){targetX=j===1?.87+Math.sin(t*1.7)*.27:.20;targetFore=.65;}
               if(activity==='lounge'){targetX=.65;targetFore=.50;}
             }
             arm.rotation.x=THREE.MathUtils.lerp(arm.rotation.x,targetX,blend);fore.rotation.x=THREE.MathUtils.lerp(fore.rotation.x,targetFore,blend);
           });
-          p.legs.forEach(({leg,shin},j)=>{leg.rotation.x=THREE.MathUtils.lerp(leg.rotation.x,sitting?1.44:walking?Math.sin(t*10+j*Math.PI)*.46:0,blend);shin.rotation.x=THREE.MathUtils.lerp(shin.rotation.x,sitting?-1.44:0,blend);});
+          p.legs.forEach(({leg,shin},j)=>{const stride=Math.sin(gait+j*Math.PI);leg.rotation.x=THREE.MathUtils.lerp(leg.rotation.x,sitting?1.44:walking?stride*.64:0,blend);shin.rotation.x=THREE.MathUtils.lerp(shin.rotation.x,sitting?-1.44:walking?-Math.max(0,-stride)*.84:0,blend);});
+          // Ground-contact IK correction: lowest shoe touches the room floor on every standing frame.
+          if(!sitting){p.g.updateMatrixWorld(true);let low=Infinity;for(const {shin} of p.legs){const foot=shin.localToWorld(new THREE.Vector3(0,-.44,-.09));low=Math.min(low,foot.y);}p.body.position.y+=THREE.MathUtils.clamp(.163-low,-.16,.16);}
+          p.snack.visible=interacting&&activity==='snack';p.can.visible=interacting&&activity==='plant';
           p.mug.visible=interacting&&['coffee','water'].includes(activity);
           p.book.visible=interacting&&activity==='books';
           p.ring.material.opacity=selected===p.team.agent_id ? .90 : working ? .45 : 0;
           p.desk.displays.forEach(display=>{const step=reduced.matches?0:Math.floor(t*3);const stamp=status+':'+step;if(stamp!==display.last){drawScreen(display.canvas,i,display.j,status,step/3);display.texture.needsUpdate=true;display.last=stamp;}});
           const label=tags.current[p.team.agent_id];
-          if(label){p.g.updateMatrixWorld();v.set(0,2.62+p.body.position.y,0).applyMatrix4(p.g.matrixWorld).project(camera);label.style.left=((v.x*.5+.5)*100)+'%';label.style.top=((-v.y*.5+.5)*100)+'%';label.style.visibility=v.z<1&&v.x>-1.1&&v.x<1.1&&v.y>-1.1&&v.y<1.1?'visible':'hidden';}
+          if(label){const speech=label.querySelector('.scene-speech');const line=interacting?(phase.social?phase.line:(phase.elapsed%11<5?act.line:"")):"";if(speech){speech.textContent=line||"";speech.hidden=!line;}p.g.updateMatrixWorld();v.set(0,2.62+p.body.position.y,0).applyMatrix4(p.g.matrixWorld).project(camera);label.style.left=((v.x*.5+.5)*100)+'%';label.style.top=((-v.y*.5+.5)*100)+'%';label.style.visibility=v.z<1&&v.x>-1.1&&v.x<1.1&&v.y>-1.1&&v.y<1.1?'visible':'hidden';}
         }
         controls.update();renderer.render(scene,camera);
       }
@@ -315,7 +346,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
   if(failed)return <OfficeFallback {...{agents,connection,selected,onSelect,dark,command}}/>;
   return <div ref={host} className="scene-container" role="img" aria-label="An isometric 3D office showing six AI teammate avatars and their reported statuses">
     {<div className="scene-labels">
-      {agents.map(a=>{const s=live?a.status:'offline';const busy=isBusy(s);return <div key={a.agent_id} ref={e=>{tags.current[a.agent_id]=e}} className={`scene-tag ${busy?'busy':s==='offline'?'offline':''} ${selected===a.agent_id?'selected':''}`} style={{'--status':STATUS[s]?.color,visibility:'hidden'}}>{busy&&<i/>}{a.display_name} · {live?STATUS[s].label:'Unknown'}</div>})}
+      {agents.map(a=>{const s=live?a.status:'offline';const busy=isBusy(s);return <div key={a.agent_id} ref={e=>{tags.current[a.agent_id]=e}} className={`scene-tag ${busy?'busy':s==='offline'?'offline':''} ${selected===a.agent_id?'selected':''}`} style={{'--status':STATUS[s]?.color,visibility:'hidden'}}><span className="scene-speech" hidden/>{busy&&<i/>}{a.display_name} · {live?STATUS[s].label:'Unknown'}</div>})}
     </div>}
   </div>;
 }

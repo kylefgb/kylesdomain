@@ -18,37 +18,53 @@ export const isAvailable=s=>s==='idle'||s==='completed';
 export function breakMotion(elapsed,i){
   const delay=8+i*4;
   if(elapsed<delay)return {progress:0,interacting:false,moving:false};
-  const cycleLength=58+i*3;
+  const cycleLength=72+i*3;
   const cycle=Math.floor((elapsed-delay)/cycleLength);
   const phase=(elapsed-delay)%cycleLength;
   // Each idle cycle has a stable chance of a visual break; skipped cycles stay seated.
   // This only changes avatar choreography, never the reported live work status.
   const chance=Math.sin((cycle+1)*127.1+(i+1)*311.7)*43758.5453;
   if(cycle!==0 && chance-Math.floor(chance)>.70)return {progress:0,interacting:false,moving:false};
-  const progress=phase<7?phase/7:phase<16?1:phase<23?1-(phase-16)/7:0;
-  return {progress,interacting:phase>=7&&phase<16,moving:phase<7||(phase>=16&&phase<23),returning:phase>=16&&phase<23};
+  const progress=phase<10?phase/10:phase<21?1:phase<31?1-(phase-21)/10:0;
+  return {progress,interacting:phase>=10&&phase<21,moving:phase<10||(phase>=21&&phase<31),returning:phase>=21&&phase<31,cycle,elapsed:phase};
 }
 
-// Pure visual social break coordination. Only available avatars may participate.
+// Playful scripted dialogue is illustrative, never an actual conversation transcript.
+const LINES=[
+ ["Hey! How’s your break?","Pretty good, thanks!","Catch you later!"],
+ ["Coffee break soon?","That sounds nice!","See you around."],
+ ["Nice to see you!","Hey, you too!","Enjoy your break."],
+ ["Need a stretch?","A little fresh air sounds great.","Back to our desks!"],
+ ["Taking a quick break?","Just a few minutes.","Have a good one!"]
+];
+export function deskVisitSpot(visitor,host){
+  const [x,z]=HOME_SEATS[host];
+  const candidates=[[x-1.48,z+.12],[x+1.48,z+.12],[x-1.28,z+.72],[x+1.28,z+.72],[x,z+1.55]];
+  return candidates.find(q=>clearFloor(...q,visitor)&&walkPath(HOME_SEATS[visitor],q,visitor).length>0)||null;
+}
 export function socialVisit(t,available,breaks,state){
-  if(!state.initialized){state.initialized=true;state.next=t+18;state.visit=null;state.round=0;}
+  if(!state.initialized){state.initialized=true;state.next=t+16;state.visit=null;state.round=0;}
   if(state.visit){
     const v=state.visit,elapsed=t-v.start;
-    if(v.pair.some(i=>!available[i])||elapsed>=21){
-      for(const i of v.pair)if(available[i])breaks.set(i,t);
-      state.visit=null;state.next=t+28;
+    if(v.pair.some(i=>!available[i])||elapsed>=32){
+      for(const i of v.pair)if(available[i])breaks.set(i,t);state.visit=null;state.next=t+18;
     }else{
-      const progress=elapsed<6?elapsed/6:elapsed<15?1:1-(elapsed-15)/6;
-      const phase={progress,interacting:elapsed>=6&&elapsed<15,moving:elapsed<6||elapsed>=15,returning:elapsed>=15,social:true};
-      return new Map(v.pair.map((i,side)=>[i,{...phase,side}]));
+      const interacting=elapsed>=10&&elapsed<22,returning=elapsed>=22,turn=Math.floor((elapsed-10)/4);
+      return new Map(v.pair.map((i,side)=>{
+        const guest=side===0,host=v.desk&&side===1,spot=v.spots[side],other=v.spots[1-side];
+        const face=Math.atan2(-(other[0]-spot[0]),-(other[1]-spot[1]));
+        const speaking=interacting&&(turn%2===side);
+        return [i,{progress:elapsed<10?elapsed/10:elapsed<22?1:1-(elapsed-22)/10,interacting,moving:!host&&(elapsed<10||returning),returning:!host&&returning,social:true,desk:v.desk,host,side,spot,face,faceLeft:(other[0]-spot[0])*27-(other[1]-spot[1])*25<0,line:speaking?LINES[v.round%LINES.length][Math.min(turn,2)]:"",speaking,elapsed}];
+      }));
     }
   }
   if(t>=state.next){
     const ready=available.flatMap((a,i)=>a&&breaks.has(i)&&!breakMotion(t-breaks.get(i),i).moving&&breakMotion(t-breaks.get(i),i).progress===0?[i]:[]);
     if(ready.length>=2){
       const a=state.round%ready.length,b=(a+1+(state.round%Math.max(1,ready.length-1)))%ready.length;
-      state.visit={pair:[ready[a],ready[b]],start:t};state.round++;
-      return new Map(state.visit.pair.map((i,side)=>[i,{progress:0,interacting:false,moving:true,returning:false,social:true,side}]));
+      const pair=[ready[a],ready[b]],q=state.round%3!==2?deskVisitSpot(pair[0],pair[1]):null;
+      state.visit={pair,start:t,round:state.round,desk:!!q,spots:q?[q,HOME_SEATS[pair[1]]]:MEETING_SPOTS};state.round++;
+      return socialVisit(t,available,breaks,state);
     }
     state.next=t+2;
   }
@@ -66,11 +82,18 @@ export const DESK_STYLES=[
 ];
 export const DESK_POSITIONS=[[-6.4,1.4],[-7.2,-5.1],[-2.45,-5.1],[2.3,-5.1],[7.05,-5.1],[5.55,.4]];
 export const BREAK_SPOTS=[[3.65,6.95],[-8.7,-1.5],[-8.8,3.15],[9.0,-2.65],[1.55,5.1],[7.4,5.85]];
+export const KITCHEN_SPOTS=[[-8.65,.32],[-8.65,1.50]];
+export function breakActivity(i,phase){
+  const cycle=phase.cycle||0;
+  if((i===2&&cycle%2===0)||(cycle>0&&(i+cycle)%3===0))return {kind:'snack',position:KITCHEN_SPOTS[i%2],rotation:Math.PI/2,line:'Snack time!'};
+  const kinds=['lounge','coffee','water','books','books','plant'],lines=['A little rest.','Coffee time!','Staying hydrated.','A good read.','Quick reading break.','Time to water the plant!'];
+  return {kind:kinds[i],position:BREAK_SPOTS[i],rotation:[0,Math.PI/2,Math.PI/2,-Math.PI/2,-Math.PI/2,-Math.PI/2][i],line:lines[i]};
+}
 export const HOME_SEATS=DESK_POSITIONS.map(([x,z])=>[x,z+1.55]);
 const rect=(x,z,w,d)=>[x-w/2,z-d/2,x+w/2,z+d/2];
 const furnishing=[
   ...DESK_POSITIONS.map(([x,z],i)=>rect(x,z,DESK_STYLES[i].width,1.55)),
-  rect(-10.35,-1.5,1.1,2.45),rect(-10.2,3.1,.9,.9),
+  rect(-10.35,-1.5,1.1,2.45),rect(-10.3,.77,1.15,1.94),rect(-10.32,4.87,1.13,1.22),rect(-10.2,3.1,.9,.9),
   rect(10.15,-2,1.2,2.9),rect(3.65,7,3.65,1.22),
   rect(3.25,4.55,1.9,1.9),rect(1.4,6.1,1.1,1.1),
   rect(5.95,6.75,.86,.86),rect(6.45,7.25,.7,.7),
@@ -122,8 +145,10 @@ export function walkPath(start,end,i){
 export function navigate(state,i,target,dt){
   if(!state.position)state.position=[...HOME_SEATS[i]];
   if(!state.target||!at(state.target,target)){state.target=[...target];state.path=walkPath(state.position,target,i);}
-  let remaining=dt*3.8;
+  let remaining=dt*2.65;
   const prev=[...state.position];
   while(state.path?.length&&remaining>0){const q=state.path[0],d=Math.hypot(q[0]-state.position[0],q[1]-state.position[1]);if(d<=remaining){state.position=[...q];state.path.shift();remaining-=d;}else{state.position=state.position.map((v,j)=>v+(q[j]-v)*remaining/d);remaining=0;}}
-  return {position:state.position,moving:Math.hypot(state.position[0]-prev[0],state.position[1]-prev[1])>.001,arrived:at(state.position,target),seated:at(state.position,HOME_SEATS[i])||i===0&&at(state.position,sofaSeat)};
+  const advance=Math.hypot(state.position[0]-prev[0],state.position[1]-prev[1]);state.distance=(state.distance||0)+advance;
+  if(advance>.001)state.heading=Math.atan2(-(state.position[0]-prev[0]),-(state.position[1]-prev[1]));
+  return {position:state.position,moving:advance>.001,arrived:at(state.position,target),seated:at(state.position,HOME_SEATS[i])||i===0&&at(state.position,sofaSeat),gait:state.distance/1.18*2*Math.PI,heading:state.heading||0};
 }

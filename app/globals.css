@@ -52,3 +52,20 @@
 .fallback-person.available.social.facing-right .fallback-arm.b{animation:office-gesture 1.4s ease-in-out var(--phase) infinite alternate}
 .fallback-person.available.social.facing-left .fallback-arm.a{animation:office-gesture 1.7s ease-in-out var(--phase) infinite alternate-reverse}
 @media(prefers-reduced-motion:reduce){.fallback-person.available.social .fallback-arm{animation:none!important}}
+
+.scene-speech{position:absolute;display:block;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%);min-width:max-content;max-width:175px;padding:6px 9px;background:#fff8e8;color:#344c41;border:1px solid #748d7c;border-radius:8px;font-size:11px;font-weight:650;box-shadow:0 2px 5px #1e3d3230;pointer-events:none;white-space:normal;text-align:center}
+.scene-speech[hidden]{display:none}.scene-speech:after{content:"";position:absolute;top:100%;left:50%;border:5px solid transparent;border-top-color:#fff8e8;transform:translateX(-50%)}
+.fallback-person.walking .fallback-person-body{animation:none}.fallback-person.seated .fallback-person-body{transform:none}
+.fallback-person.snack .fallback-snack,.fallback-person.coffee .fallback-mug,.fallback-person.water .fallback-mug{animation:office-sip 2.4s ease-in-out infinite;transform-origin:16px -32px}
+.fallback-person.snack .fallback-arm.b,.fallback-person.coffee .fallback-arm.b,.fallback-person.water .fallback-arm.b{animation:office-eat-arm 2.4s ease-in-out infinite;transform-origin:14px -41px}
+.fallback-person.books .fallback-book{animation:office-read 3s ease-in-out infinite;transform-origin:0 -30px}
+.fallback-person.plant .fallback-can{animation:office-pour 2s ease-in-out infinite;transform-origin:18px -31px}
+.fallback-person.plant .fallback-arm.b{animation:office-eat-arm 2s ease-in-out infinite;transform-origin:14px -41px}
+.fallback-speech{pointer-events:none}
+@keyframes office-sip{0%,100%{transform:translateY(1px) rotate(0)}45%,65%{transform:translate(-9px,-13px) rotate(-12deg)}}
+@keyframes office-eat-arm{0%,100%{transform:rotate(0)}45%,65%{transform:rotate(-44deg)}}
+@keyframes office-read{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(5deg)}}
+@keyframes office-pour{0%,100%{transform:rotate(0)}45%,70%{transform:rotate(40deg) translate(3px,-4px)}}
+@media(prefers-reduced-motion:reduce){.fallback-person .fallback-snack,.fallback-person .fallback-mug,.fallback-person .fallback-book,.fallback-person .fallback-can{animation:none!important}}
+/* Keep feet anchored: interaction gestures animate hands, not the whole body. */
+.fallback-person.available .fallback-person-body{animation:none}
