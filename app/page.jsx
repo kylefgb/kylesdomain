@@ -33,7 +33,7 @@ export default function Page(){
         <div className="scene-wrap">
           <OfficeScene agents={agents} connection={connection} selected={selected} onSelect={setSelected} dark={dark} command={command}/>
           {!hasLive&&<div className="scene-notice"><span className="signal"/> {connection==='unconfigured'?'Status provider not configured.':connection==='connecting'?'Getting the latest team status…':'Live status unavailable. Last reported data may be outdated.'} {error&&<span>{error}</span>}</div>}
-          <div className="scene-caption">Drag to orbit <i/> Scroll to zoom <i/> Click a teammate</div>
+          <div className="scene-caption"><span className="orbit-hint">Drag to orbit</span><span className="pan-hint">Drag to pan</span> <i/> Scroll to zoom <i/> Click a teammate</div>
         </div>
         <div className="room-bottom"><div className="control-group"><label htmlFor="lighting">☀ &nbsp;Lighting</label><select id="lighting" value={lighting} onChange={e=>setLighting(e.target.value)}><option value="auto">Follow Manila</option><option value="day">Daylight</option><option value="night">Night shift</option></select></div>
           <div className="zoom-controls"><button title="Zoom in" aria-label="Zoom in" onClick={()=>emit('in')}>＋</button><button title="Zoom out" aria-label="Zoom out" onClick={()=>emit('out')}>−</button><button title="Move view left" aria-label="Move view left" onClick={()=>emit('left')}>←</button><button title="Move view right" aria-label="Move view right" onClick={()=>emit('right')}>→</button><button title="Reset view" aria-label="Reset view" onClick={()=>emit('reset')}>↺</button></div></div>

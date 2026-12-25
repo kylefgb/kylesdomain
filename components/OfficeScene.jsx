@@ -3,6 +3,7 @@ import {useRef,useEffect,useState} from 'react';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {TEAM,STATUS,isBusy} from './team';
+import OfficeFallback from './OfficeFallback';
 
 const C={cream:0xe4d7b6,wall:0xdad3b5,wood:0xa97c4e,darkWood:0x553f31,green:0x355d4d,metal:0x3a4b46,light:0xeae6d5,ink:0x233b33,glass:0xaed4cf};
 const DESKS=[[-6.4,1.4],[-7.2,-5.1],[-2.45,-5.1],[2.3,-5.1],[7.05,-5.1],[5.55,.4]];
@@ -220,6 +221,8 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
       const pointer=new THREE.Vector2(),ray=new THREE.Raycaster();
       const onDown=e=>{down=[e.clientX,e.clientY]};
       const onUp=e=>{if(!down||Math.hypot(down[0]-e.clientX,down[1]-e.clientY)>5)return;const rect=renderer.domElement.getBoundingClientRect();pointer.x=(e.clientX-rect.left)/rect.width*2-1;pointer.y=-(e.clientY-rect.top)/rect.height*2+1;ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(sceneData.people.map(p=>p.g),true).find(h=>h.object.userData.agent_id);if(hit)latest.current.onSelect(hit.object.userData.agent_id);};
+      const onContextLost=e=>{e.preventDefault();disposed=true;cancelAnimationFrame(frame);setFailed(true);};
+      renderer.domElement.addEventListener('webglcontextlost',onContextLost);
       renderer.domElement.addEventListener('pointerdown',onDown);renderer.domElement.addEventListener('pointerup',onUp);
       world.current={camera,controls,reset:()=>{camera.position.copy(cameraPosition);camera.zoom=1;controls.target.set(0,1.7,0);camera.updateProjectionMatrix();controls.update();},renderer};
       const v=new THREE.Vector3(), previous=new Map(), lastFrame={t:0};
@@ -286,7 +289,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         controls.update();renderer.render(scene,camera);
       }
       frame=requestAnimationFrame(draw);
-      return ()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();renderer.domElement.removeEventListener('pointerdown',onDown);renderer.domElement.removeEventListener('pointerup',onUp);controls.dispose();scene.traverse(o=>{if(o.isMesh){o.geometry?.dispose();if(o.material?.map)o.material.map.dispose();o.material?.dispose();}});renderer.dispose();renderer.domElement.remove();world.current=null;};
+      return ()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();renderer.domElement.removeEventListener('webglcontextlost',onContextLost);renderer.domElement.removeEventListener('pointerdown',onDown);renderer.domElement.removeEventListener('pointerup',onUp);controls.dispose();scene.traverse(o=>{if(o.isMesh){o.geometry?.dispose();if(o.material?.map)o.material.map.dispose();o.material?.dispose();}});renderer.dispose();renderer.domElement.remove();world.current=null;};
     }catch(e){console.error('Office renderer:',e);setFailed(true);renderer?.dispose();renderer?.domElement.remove();return ()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();controls?.dispose();};}
   },[]);
   useEffect(()=>{
@@ -298,8 +301,9 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
     controls.update();
   },[command]);
   const live=connection==='live';
+  if(failed)return <OfficeFallback {...{agents,connection,selected,onSelect,dark,command}}/>;
   return <div ref={host} className="scene-container" role="img" aria-label="An isometric 3D office showing six AI teammate avatars and their reported statuses">
-    {failed?<div className="scene-loading"><span>◇</span>3D rendering is not available on this device.<br/>Use the staff directory for live status.</div>:<div className="scene-labels">
+    {<div className="scene-labels">
       {agents.map(a=>{const s=live?a.status:'offline';const busy=isBusy(s);return <div key={a.agent_id} ref={e=>{tags.current[a.agent_id]=e}} className={`scene-tag ${busy?'busy':s==='offline'?'offline':''} ${selected===a.agent_id?'selected':''}`} style={{'--status':STATUS[s]?.color,visibility:'hidden'}}>{busy&&<i/>}{a.display_name}{busy?' · '+STATUS[s].label:s==='stale'?' · Last report':''}</div>})}
     </div>}
   </div>;

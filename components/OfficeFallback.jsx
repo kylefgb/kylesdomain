@@ -1,0 +1,105 @@
+'use client';
+import {useEffect,useRef,useState} from 'react';
+import {TEAM,STATUS,isBusy} from './team';
+
+const desks=[[-6.4,1.4],[-7.2,-5.1],[-2.45,-5.1],[2.3,-5.1],[7.05,-5.1],[5.55,.4]];
+const activities=[[3.65,6.7],[-8.7,-1.5],[-8.8,3.15],[9.15,-.6],[-.5,4.7],[7.4,5.85]];
+const p=(x,y,z)=>[510+x*27-z*25,390+x*12+z*12-y*33];
+const points=vertices=>vertices.map(v=>p(...v).join(',')).join(' ');
+const poly=(vertices,fill,extra={})=><polygon points={points(vertices)} fill={fill} {...extra}/>;
+const line=(a,b,stroke,width=1)=><line x1={p(...a)[0]} y1={p(...a)[1]} x2={p(...b)[0]} y2={p(...b)[1]} stroke={stroke} strokeWidth={width}/>;
+function Box({x=0,y=0,z=0,w=1,h=1,d=1,top='#d5b380',front='#a9784e',side='#90613d',className}){
+  const a=x-w/2,b=x+w/2,c=z-d/2,e=z+d/2,t=y+h;
+  return <g className={className}>{poly([[a,y,e],[b,y,e],[b,t,e],[a,t,e]],front)}{poly([[b,y,c],[b,y,e],[b,t,e],[b,t,c]],side)}{poly([[a,t,c],[b,t,c],[b,t,e],[a,t,e]],top)}</g>;
+}
+function Carpet({x,z,w,d,color='#899e80'}){return <g><Box x={x} z={z} y={.04} w={w} d={d} h={.035} top={color} front="#7e8c71" side="#7e8c71"/>{Array.from({length:8},(_,j)=><g key={j}>{line([x-w/2+.15+j*(w-.3)/7,.085,z-d/2+.14],[x-w/2+.15+j*(w-.3)/7,.085,z+d/2-.14],'#e3d6b3',1)}</g>)}</g>}
+function Plant({x,z,size=1}){const [px,py]=p(x,.04,z);return <g transform={`translate(${px} ${py}) scale(${size})`}><ellipse rx="15" ry="6" fill="#3e3e2e" opacity=".16"/><path d="M-11,-1 L-9,-19 Q0,-23 10,-19 L11,-1 Q0,4 -11,-1" fill="#ad7652"/><ellipse cy="-19" rx="10.5" ry="4" fill="#624e35"/>{Array.from({length:7},(_,i)=>{const angle=(-75+i*24)*Math.PI/180,h=22+(i%3)*9,ex=Math.sin(angle)*h*.74,ey=-19-Math.cos(angle)*h;return <g key={i}><path d={`M0,-19 Q${(ex*.35)},${ey+12} ${ex},${ey}`} stroke="#66834f" strokeWidth="2" fill="none"/><ellipse cx={ex} cy={ey} rx="5" ry="12" transform={`rotate(${(i-3)*22} ${ex} ${ey})`} fill={['#769661','#4d7454','#91a96e'][i%3]}/></g>})}</g>}
+function Desk({x,z,index,active}){return <g>
+ <Box x={x} z={z+1.55} y={.12} w={.34} d={.34} h={.50} top="#63786a" front="#536356" side="#3c5146"/>
+ <Box x={x} z={z+1.55} y={.68} w={.9} d={.82} h={.17} top="#82917e" front="#5e7466" side="#50675b"/>
+ <Box x={x} z={z+1.94} y={.76} w={.9} d={.18} h={.8} top="#a4b29a" front="#657e6d" side="#4c6955"/>
+ {[-1.48,1.48].flatMap((dx,i)=>[-.61,.61].map((dz,j)=><Box key={`${i}${j}`} x={x+dx} z={z+dz} y={.12} w={.15} d={.15} h={1.36} top="#b18a5b" front="#8e603a" side="#755234"/>))}
+ <Box x={x} z={z} y={1.45} w={3.5} d={1.55} h={.20} top="#e3b87f" front="#ba8954" side="#a06d42"/>
+ {[-.40,...(index===0||index===5?[.94]:[])].map((dx,j)=><g key={j}>
+  <Box x={x+dx} z={z-.33} y={1.65} w={.8} d={.52} h={.07} top="#677b71" front="#41564d" side="#30483e"/>
+  <Box x={x+dx} z={z-.38} y={1.70} w={.15} d={.14} h={.33} top="#63786f" front="#3f5b4d" side="#30493b"/>
+  <Box x={x+dx} z={z-.39} y={2.02} w={j?.93:1.36} d={.12} h={j?.62:.87} top="#63766d" front="#334a40" side="#22392e"/>
+  {poly([[x+dx-(j?.40:.60),2.10,z-.315],[x+dx+(j?.40:.60),2.10,z-.315],[x+dx+(j?.40:.60),j?2.56:2.80,z-.315],[x+dx-(j?.40:.60),j?2.56:2.80,z-.315]],active?'#72bca2':'#2c443b',{className:active?'fallback-monitor active':'fallback-monitor'})}
+  {Array.from({length:active?4:1},(_,k)=><g key={k}>{line([x+dx-.34,2.55-k*.11,z-.31],[x+dx+.25-(k%2)*.12,2.55-k*.11,z-.31],active?'#dcf3cc':'#637f6e',1.1)}</g>)}
+ </g>)}
+ <Box x={x-.22} z={z+.36} y={1.65} w={1.1} d={.38} h={.045} top="#e1dfce" front="#adb6a5" side="#9fa997"/>
+ {Array.from({length:7},(_,j)=><g key={j}>{line([x-.68+j*.14,1.7,z+.25],[x-.68+j*.14,1.7,z+.47],'#a0aa98',1.2)}</g>)}
+ <Box x={x+.64} z={z+.38} y={1.65} w={.24} d={.34} h={.09} top="#78887c" front="#627165" side="#455c50"/>
+ <Box x={x+1.24} z={z+.38} y={1.65} w={.39} d={.47} h={.04} top="#f5e9ca" front="#ab9b7e" side="#ab9b7e"/>
+ <Box x={x-1.29} z={z+.21} y={1.65} w={.16} d={.19} h={.19} top="#52694e" front="#d8cda8" side="#b0a982"/>
+ </g>}
+function Bookshelf(){return <g><Box x={10.48} z={-2.0} y={.1} w={.77} d={2.9} h={3.6} top="#bd925e" front="#956b41" side="#a47c4f"/>{Array.from({length:4},(_,row)=><g key={row}><Box x={10.04} z={-2} y={.22+row*.86} w={.75} d={2.8} h={.1} top="#d3a56d" front="#986d40" side="#a77c4b"/>{Array.from({length:7},(_,j)=><Box key={j} x={9.93} z={-3.1+j*.34} y={.34+row*.86} w={.40} d={.25} h={.44+(row+j)%3*.1} top={['#a6b69c','#d0b275','#bd8b80','#809caf'][j%4]} front={['#749786','#a78f55','#99645e','#69868f'][j%4]} side="#977c58"/>)}</g>)}</g>}
+function Sofa(){return <g><Box x={3.65} z={7} y={.25} w={3.65} d={1.23} h={.45} top="#7f9f83" front="#4c7860" side="#38614d"/>
+ {[-1.05,0,1.05].map((d,j)=><Box key={j} x={3.65+d} z={6.94} y={.67} w={1.01} d={.73} h={.23} top="#95b095" front="#6f9979" side="#51775b"/>)}
+ <Box x={3.65} z={7.52} y={.64} w={3.6} d={.23} h={.82} top="#8ca98d" front="#63876d" side="#446c56"/>{[-1.7,1.7].map((x,j)=><Box key={j} x={3.65+x} z={7.03} y={.60} w={.27} d={1.18} h={.45} top="#91a88a" front="#5b8069" side="#426a56"/>)}</g>}
+function Coffee(){return <g><Box x={-10.35} z={-1.5} y={.1} w={1.1} d={2.45} h={1.37} top="#d5a975" front="#9b724c" side="#ac845a"/><Box x={-10.35} z={-2.0} y={1.47} w={.64} d={.7} h={.72} top="#657c6d" front="#33493f" side="#4c6659"/><Box x={-10.0} z={-2.0} y={1.50} w={.12} d={.32} h={.36} top="#b2b7a2" front="#657c6d" side="#233d31"/>{[0,1,2].map(j=><Box key={j} x={-10.25} z={-.45-j*.27} y={1.47} w={.19} d={.20} h={.2} top="#73664e" front="#f4e7c9" side="#c7bb9f"/>)}</g>}
+function Water(){return <g><Box x={-10.2} z={3.1} y={.1} w={.83} d={.85} h={1.55} top="#e9e4cf" front="#e0dcc8" side="#b7c2b4"/><Box x={-9.77} z={3.1} y={.90} w={.04} d={.44} h={.47} top="#617e6c" front="#607e6c" side="#638e79"/><Box x={-10.2} z={3.1} y={1.65} w={.53} d={.54} h={.65} top="#b4d9d3" front="#81b9b9" side="#6da7aa"/></g>}
+function Person({agent,index,live,selected,onSelect,x,z}){
+ const state=live?agent.status:'offline',busy=isBusy(state),available=state==='idle'||state==='completed';
+ const [px,py]=p(x,available?.08:.55,z);
+ const skin=['#c68c68','#dba577','#dca47a','#d1a07c','#c88c65','#e1b38a'][index];
+ const hair=['#2f302a','#44352b','#4d352b','#372c24','#35392d','#5a4630'][index];
+ const shirt=agent.theme;
+ const label=live?(busy?STATUS[state].label:state==='stale'?'Last report':STATUS[state]?.label):'Unknown';
+ const width=Math.max(62,agent.display_name.length*6+label.length*5+20);
+ const sel=selected===agent.agent_id;
+ return <g transform={`translate(${px} ${py})`} className={`fallback-person ${busy?'working':available?'available':''} ${available?agent.spot:''}`} style={{'--phase':`${index*.11}s`}} onClick={e=>{e.stopPropagation();onSelect(agent.agent_id)}} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onSelect(agent.agent_id)}}} tabIndex="0" role="button" aria-label={`${agent.display_name}, ${label}`}>
+  <ellipse rx="24" ry="9" cy="1" fill={sel?'#f4e1b3':'#454b3e'} opacity={sel?.66:.16} stroke={sel?shirt:'none'} strokeWidth="2"/>
+  <g className="fallback-person-body" opacity={(!live||state==='offline'||state==='stale')?.67:1}>
+   <path d="M-14,-29 L-13,-5 Q-10,0 -5,-4 L0,-19 L7,-4 Q12,0 15,-7 L14,-29Z" fill="#414e46"/>
+   <path d="M-15,-8 L-6,-8 L-4,-3 L-16,0Z M7,-8 L16,-8 L18,-3 L7,0Z" fill="#303b35"/>
+   <path d="M-15,-42 Q0,-48 15,-42 L17,-25 Q0,-19 -17,-25Z" fill={shirt}/>
+   <g className="fallback-arm a"><path d="M-14,-41 L-21,-28" stroke={shirt} strokeWidth="8" strokeLinecap="round"/><path d="M-21,-28 L-12,-22" stroke={skin} strokeWidth="7" strokeLinecap="round"/></g>
+   <g className="fallback-arm b"><path d="M14,-41 L21,-28" stroke={shirt} strokeWidth="8" strokeLinecap="round"/><path d="M21,-28 L13,-22" stroke={skin} strokeWidth="7" strokeLinecap="round"/></g>
+   <ellipse cy="-54" rx="15" ry="16" fill={skin}/><path d="M-15,-54 Q-18,-69 -4,-71 Q18,-73 16,-53 L9,-60 Q-7,-60 -12,-55Z" fill={hair}/>
+   <ellipse cx="-6" cy="-52" rx="1.7" ry="2" fill="#35443b"/><ellipse cx="6" cy="-52" rx="1.7" ry="2" fill="#35443b"/><path d="M-3,-46 Q0,-44 3,-46" stroke="#8c594f" fill="none" strokeLinecap="round"/>
+   {(index===0||index===4)&&<g fill="none" stroke="#4b5548" strokeWidth="1.5"><rect x="-10" y="-56" width="8" height="8" rx="2"/><rect x="2" y="-56" width="8" height="8" rx="2"/><path d="M-2,-52 H2"/></g>}
+   {available&&['coffee','water'].includes(agent.spot)&&<g className="fallback-mug"><rect x="11" y="-36" width="10" height="12" rx="2" fill="#f5e4be"/><path d="M21,-34 Q29,-34 21,-27" fill="none" stroke="#f8edc9" strokeWidth="2"/></g>}
+   {available&&agent.spot==='books'&&<g><path d="M-15,-29 L0,-25 L15,-29 L12,-39 L0,-35 L-12,-39Z" fill="#e9e1b9"/><path d="M0,-35 V-25" stroke="#998956"/></g>}
+  </g>
+  <g transform={`translate(${-width/2} -99)`}>
+   <path d={`M${width/2-4},20 L${width/2},25 L${width/2+4},20`} fill="#263d34"/>
+   <rect width={width} height="20" rx="6" fill="#263d34" stroke={sel?'#f1d8a9':busy?STATUS[state].color:'#849a83'} strokeWidth={sel?1.8:1}/>
+   {busy&&<circle className="fallback-busy-dot" cx="8" cy="10" r="3" fill={STATUS[state].color}/>}
+   <text x={width/2+(busy?4:0)} y="13.5" textAnchor="middle" fill="#f4eee0" fontSize="9.8" fontWeight="700">{agent.display_name} · {label}</text>
+  </g>
+ </g>;
+}
+export default function OfficeFallback({agents,connection,selected,onSelect,dark,command}){
+ const [view,setView]=useState({x:0,y:0,zoom:1});const dragging=useRef(null);
+ useEffect(()=>{if(!command.id)return;setView(v=>command.kind==='reset'?{x:0,y:0,zoom:1}:command.kind==='in'||command.kind==='out'?{...v,zoom:Math.max(.68,Math.min(2.1,v.zoom*(command.kind==='in'?1.15:1/1.15)))}:{...v,x:v.x+(command.kind==='left'?50:-50)})},[command]);
+ const live=connection==='live';
+ const roster=TEAM.map(t=>agents.find(a=>a.agent_id===t.agent_id)||t);
+ const items=[{x:-10,z:-6.9,draw:<Plant x={-10} z={-6.9} size={1.2}/>},{x:10.2,z:-6.7,draw:<Plant x={10.2} z={-6.7}/>},{x:-10.35,z:-1.5,draw:<Coffee/>},{x:-10.2,z:3.1,draw:<Water/>},{x:10.2,z:-2,draw:<Bookshelf/>},{x:9.7,z:6.7,draw:<Plant x={9.7} z={6.7} size={1.3}/>},{x:-10,z:6.75,draw:<Plant x={-10} z={6.75} size={.9}/>},{x:3.65,z:7,draw:<Sofa/>},{x:3.25,z:4.55,draw:<g><Box x={3.25} z={4.55} y={.1} w={.22} d={.22} h={.73} top="#956b49" front="#74573a" side="#614932"/><Box x={3.25} z={4.55} y={.83} w={1.67} d={1.35} h={.10} top="#c9a46d" front="#9d7948" side="#85633d"/><Box x={3.1} z={4.40} y={.94} w={.5} d={.37} h={.06} top="#d5a794" front="#ad7b66" side="#946353"/></g>},{x:6.45,z:7.25,draw:<g><Box x={6.45} z={7.25} y={.08} w={.62} d={.62} h={.08} top="#a38c63" front="#7b6845" side="#685639"/><Box x={6.45} z={7.25} y={.16} w={.08} d={.08} h={2.2} top="#a3875d" front="#795d3d" side="#715d42"/><Box x={6.45} z={7.25} y={2.34} w={.84} d={.84} h={.53} top="#f4e0ad" front="#d4bd8b" side="#c3aa79"/></g>}];
+ desks.forEach(([x,z],i)=>items.push({x,z,draw:<Desk x={x} z={z} index={i} active={live&&isBusy(roster[i].status)}/>}));
+ roster.forEach((a,i)=>{const available=live&&['idle','completed'].includes(a.status);const [x,z]=available?activities[i]:[desks[i][0],desks[i][1]+1.55];items.push({x,z:z+.1,draw:<Person agent={a} index={i} live={live} selected={selected} onSelect={onSelect} x={x} z={z}/>})});
+ items.sort((a,b)=>a.x+a.z-b.x-b.z);
+ return <div className={`fallback-office ${dark?'dark':''}`} data-renderer="2d"><svg viewBox="-20 -55 1060 755" preserveAspectRatio="xMidYMid meet" aria-label="Interactive isometric office, compatibility renderer" onWheel={e=>setView(v=>({...v,zoom:Math.max(.68,Math.min(2.1,v.zoom*(e.deltaY<0?1.07:1/1.07)))}))} onPointerDown={e=>{if(e.target.closest('[role=button]'))return;dragging.current={x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{if(!dragging.current)return;const scale=1020/e.currentTarget.getBoundingClientRect().width;setView(v=>({...v,x:v.x+(e.clientX-dragging.current.x)*scale,y:v.y+(e.clientY-dragging.current.y)*scale}));dragging.current={x:e.clientX,y:e.clientY}}} onPointerUp={()=>{dragging.current=null}} onPointerCancel={()=>{dragging.current=null}}>
+ <defs><linearGradient id="officeBackdrop" x1="0" y1="0" x2="1" y2="1"><stop stopColor={dark?'#314744':'#e8dfc3'}/><stop offset="1" stopColor={dark?'#697d72':'#b8ad87'}/></linearGradient><filter id="roomShadow" x="-20%" y="-40%" width="150%" height="180%"><feDropShadow dx="5" dy="15" stdDeviation="14" floodColor="#3d453a" floodOpacity=".35"/></filter></defs>
+ <rect x="-20" y="-55" width="1060" height="755" fill="url(#officeBackdrop)"/>
+ <g transform={`translate(${510+view.x} ${335+view.y}) scale(${view.zoom}) translate(-510 -335)`} className={dark?'fallback-night':''}>
+ <g filter="url(#roomShadow)"><Box x={0} z={0} y={-.63} w={22.8} d={16.7} h={.66} top="#d8ae79" front="#7f6245" side="#654c38"/></g>
+ {Array.from({length:22},(_,r)=>Array.from({length:8},(_,j)=>{const z=-8.15+r*.75,offset=r%2?.95:0,a=Math.max(-11.3,-11.3+j*3.05-offset),b=Math.min(11.3,-11.3+(j+1)*3.05-offset);return b>a?poly([[a,.045,z],[b-.035,.045,z],[b-.035,.045,z+.71],[a,.045,z+.71]],['#dfb981','#e9c58f','#e5bf87','#d5aa73','#edca98'][(r*3+j*2)%5],{key:`${r}-${j}`}):null}))}
+ <Box x={0} z={-8.18} y={.03} w={22.7} d={.26} h={5.65} top="#f3e5bd" front="#dcd0ae" side="#beac8b"/>
+ <Box x={-11.18} z={0} y={.03} w={.28} d={16.5} h={5.65} top="#f3e5bd" front="#c4b693" side="#d0c5a3"/>
+ <Box x={0} z={-8.0} y={.1} w={22.5} d={.11} h={.24} top="#aa8254" front="#8d7150" side="#765b3b"/>
+ <Box x={-11.0} z={0} y={.1} w={.13} d={16.3} h={.24} top="#aa8254" front="#8d7150" side="#765b3b"/>
+ <Box x={1.7} z={-7.98} y={2} w={14.35} d={.18} h={3.35} top="#ad8759" front="#72523b" side="#593f2e"/>
+ {poly([[-5.35,2.14,-7.86],[8.75,2.14,-7.86],[8.75,5.19,-7.86],[-5.35,5.19,-7.86]],dark?'#365b66':'#b5d9ce')}
+ {Array.from({length:14},(_,j)=>poly([[-5.2+j*.98,2.17,-7.82],[-4.5+j*.98,2.17,-7.82],[-4.5+j*.98,2.5+(j%4)*.18,-7.82],[-5.2+j*.98,2.5+(j%4)*.18,-7.82]],dark?'#536e71':['#91b2a1','#7d9f94','#a0bd9f'][j%3],{key:j}))}
+ {Array.from({length:6},(_,j)=><g key={j}>{line([-5.4+j*2.84,2.09,-7.78],[-5.4+j*2.84,5.24,-7.78],'#886b49',5)}</g>)}{line([-5.4,3.9,-7.77],[8.8,3.9,-7.77],'#886b49',4)}
+ <Box x={1.7} z={-7.79} y={1.94} w={14.7} d={.47} h={.17} top="#c09a67" front="#a17a4f" side="#805d3e"/>
+ <Box x={-10.98} z={-5.5} y={.1} w={.11} d={2.48} h={3.73} top="#a98455" front="#96714a" side="#765236"/>
+ <Box x={-10.84} z={-5.5} y={.14} w={.09} d={2.08} h={3.49} top="#b48c59" front="#a17b50" side="#ba905d"/>
+ <circle cx={p(-10.76,1.8,-4.7)[0]} cy={p(-10.76,1.8,-4.7)[1]} r="3.8" fill="#e4c47e"/>
+ <g transform={`translate(${p(-10.95,4.2,-1.05).join(' ')}) matrix(1 -.48 0 1 0 0)`}><rect x="-57" y="-28" width="114" height="56" rx="2" fill="#eee2bf" stroke="#a68b5b" strokeWidth="3"/><text x="0" y="-3" textAnchor="middle" fill="#335949" fontSize="12" fontWeight="900">KYLE'S DOMAIN</text><text x="0" y="12" textAnchor="middle" fill="#ac7b4a" fontSize="6.4" fontWeight="700" letterSpacing="2">AI WORKSPACE</text></g>
+ <g transform={`translate(${p(-10.94,4.35,3.05).join(' ')}) matrix(1 -.48 0 1 0 0)`}><circle r="14" fill="#e9dfb5" stroke="#8b6946" strokeWidth="3"/><path d="M0,-9 V0 L7,4" fill="none" stroke="#597064" strokeWidth="2" strokeLinecap="round"/></g>
+ <Carpet x={3.45} z={5.2} w={8.2} d={4.65}/><Carpet x={-6.4} z={2.05} w={4.7} d={4.0} color="#cbb795"/>
+ {items.map((o,i)=><g key={o.draw.type.name+':'+o.x+':'+o.z+':'+i}>{o.draw}</g>)}
+ </g></svg><div className="fallback-badge">◇ &nbsp;2D compatibility view</div></div>;
+}

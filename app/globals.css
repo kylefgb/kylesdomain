@@ -7,3 +7,33 @@
 @media(min-height:900px){.office-panel{min-height:720px}}
 @media(max-width:900px){.app{padding:14px}.workspace{grid-template-columns:minmax(0,1fr)}.office-panel{min-height:560px}.scene-wrap{min-height:430px}.sidebar{padding:15px}.staff-list{grid-template-columns:repeat(2,minmax(0,1fr))}.detail{margin-top:0}.feed-note{padding:12px 4px 0}.footer{flex-wrap:wrap}.legend{order:3}}
 @media(max-width:520px){.brand h1{font-size:24px}.brand-icon{width:37px;height:37px}.brand{gap:9px}.eyebrow{font-size:9px}.top-right{gap:8px}.time{display:none}.connection{font-size:10px;padding:7px}.room-heading{padding:14px 12px;align-items:flex-start}.room-heading h2{font-size:21px}.room-heading p{font-size:10px}.room-count{font-size:9px;padding:5px;white-space:normal}.scene-wrap{min-height:365px}.office-panel{min-height:480px}.room-bottom{padding:8px;gap:6px}.control-group{gap:4px}.control-group label{display:none}.control-group select{font-size:10px;padding:6px}.zoom-controls button{min-width:26px;font-size:14px;padding:5px 7px}.staff-list{grid-template-columns:1fr 1fr}.staff-row{gap:5px;padding:5px 3px}.staff-status{font-size:9px}.staff-avatar{width:25px;height:25px}.staff-identity small{font-size:9px}.staff-identity strong{font-size:11px}.scene-tag{font-size:8px;padding:3px 5px}.scene-tag.busy{font-size:8px}.scene-caption{font-size:9px;left:8px;bottom:7px}}
+/* Full SVG office for browsers that cannot initialize WebGL. */
+.fallback-office{position:absolute;inset:0;overflow:hidden;touch-action:none;display:grid;place-items:center}
+.fallback-office svg{width:100%;height:100%;min-width:0;display:block;cursor:grab;touch-action:none}
+.fallback-office svg:active{cursor:grabbing}
+.fallback-person{cursor:pointer;outline:none}
+.fallback-person:focus-visible>ellipse{stroke:#fff;stroke-width:3;opacity:.8}
+.fallback-night{filter:brightness(.69) saturate(.74)}
+.fallback-night .fallback-monitor.active{filter:brightness(1.6) drop-shadow(0 0 4px #9ce4ac)}
+.fallback-monitor.active{animation:office-glow 3s ease-in-out infinite;filter:drop-shadow(0 0 2px #b1ebbf)}
+.fallback-arm{transform-box:view-box;transform-origin:0 -40px}
+.fallback-person.working .fallback-arm.a{animation:office-type .35s ease-in-out var(--phase) infinite alternate}
+.fallback-person.working .fallback-arm.b{animation:office-type .28s ease-in-out var(--phase) infinite alternate-reverse}
+.fallback-person.available .fallback-person-body{animation:office-breathe 2.8s ease-in-out var(--phase) infinite}
+.fallback-person.available.coffee .fallback-mug,.fallback-person.available.water .fallback-mug{animation:office-sip 3.5s ease-in-out var(--phase) infinite}
+.fallback-person.available.talk .fallback-arm.b,.fallback-person.available.plant .fallback-arm.b{animation:office-gesture 1.8s ease-in-out var(--phase) infinite alternate}
+.fallback-busy-dot{animation:pulse 2s infinite}
+.fallback-badge{position:absolute;right:12px;bottom:12px;background:#334a3ee8;color:#f4e9cc;padding:5px 9px;border-radius:5px;font-size:10px;font-weight:650;pointer-events:none}
+@keyframes office-glow{50%{opacity:.72}}
+@keyframes office-type{from{transform:translateY(-2px) rotate(-2deg)}to{transform:translateY(1px) rotate(2deg)}}
+@keyframes office-breathe{50%{transform:translateY(-1.5px)}}
+@keyframes office-sip{0%,70%,100%{transform:translate(0,0)}32%,45%{transform:translate(-12px,-15px)}}
+@keyframes office-gesture{to{transform:rotate(-10deg) translateY(-2px)}}
+@media(prefers-reduced-motion:reduce){.fallback-person-body,.fallback-arm,.fallback-mug,.fallback-monitor,.fallback-busy-dot{animation:none!important}}
+@media(max-width:600px){.fallback-badge{font-size:9px;right:7px;bottom:7px}.fallback-office svg{width:100%;height:100%}}
+.fallback-office{background:linear-gradient(135deg,#e8dfc3,#b8ad87)}
+.fallback-office.dark{background:linear-gradient(135deg,#314744,#697d72)}
+.pan-hint{display:none}
+.scene-wrap:has(.fallback-office) .orbit-hint{display:none}
+.scene-wrap:has(.fallback-office) .pan-hint{display:inline}
+@media(max-width:600px){.fallback-badge{top:7px;bottom:auto}.fallback-office .fallback-person text{font-size:11px}}
