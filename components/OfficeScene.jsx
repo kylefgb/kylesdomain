@@ -22,12 +22,16 @@ const ACTIVITIES=[
   {position:[4.45,4.90],rotation:-Math.PI/2,kind:'books'},
   {position:[9.1,-6.7],rotation:-Math.PI/2,kind:'plant'}
 ];
-// Precompute a compact colored illumination field instead of running twenty+
- // per-pixel point light calculations. Every lamp, screen and TV contributes its
- // actual position, color, power and range; night lighting remains spatial.
+// A world-space baked light volume: each lamp's spatial contribution is
+// calculated once, not ray-traced or evaluated as a scene light during play.
+// Static illumination is accumulated once and the handful of switchable
+// screen/cutaway contributions are added/subtracted from the same lightmap.
+// Both moving characters and stationary geometry sample this map, so camera
+// orbiting never needs to re-bake the room's lights.
 function createOfficeLightField(sceneData){
   const nx=64,ny=20,nz=48,lo=new THREE.Vector3(-11.7,-.1,-8.6),hi=new THREE.Vector3(11.7,6.3,8.6);
-  const data=new Uint8Array(nx*ny*nz*4),tex=new THREE.Data3DTexture(data,nx,ny,nz);
+  const cells=nx*ny*nz,data=new Uint8Array(cells*4),sum=new Float32Array(cells*3);
+  const tex=new THREE.Data3DTexture(data,nx,ny,nz);
   tex.format=THREE.RGBAFormat;tex.type=THREE.UnsignedByteType;tex.minFilter=tex.magFilter=THREE.LinearFilter;tex.unpackAlignment=1;tex.needsUpdate=true;
   const enabled={value:0},lightMap={value:tex},min={value:lo},inv={value:new THREE.Vector3(1/(hi.x-lo.x),1/(hi.y-lo.y),1/(hi.z-lo.z))};
   const materials=new Set();sceneData.room.traverse(o=>{if(o.isMesh&&(o.material?.isMeshStandardMaterial||o.material?.isMeshLambertMaterial))materials.add(o.material);});
@@ -39,19 +43,49 @@ function createOfficeLightField(sceneData){
       shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vOfficePosition;\nuniform float officeNight;\nuniform highp sampler3D officeLightField;\nuniform vec3 officeLightMin;\nuniform vec3 officeLightInv;')
       .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nif(officeNight > 0.5){vec3 uvw=clamp((vOfficePosition-officeLightMin)*officeLightInv,0.0,1.0);vec3 field=texture(officeLightField,uvw).rgb*3.0;reflectedLight.indirectDiffuse += diffuseColor.rgb * field;}');
     };
-    mat.customProgramCacheKey=()=> mat.userData.officeAtlas?'office-lightfield-textured-v2':'office-lightfield-v1';mat.needsUpdate=true;
+    mat.customProgramCacheKey=()=>mat.userData.officeAtlas?'office-baked-lightmap-textured-v3':'office-baked-lightmap-v3';mat.needsUpdate=true;
   }
-  let lastStamp='',lastBuild=-Infinity;const p=new THREE.Vector3();
+  const started=performance.now(),p=new THREE.Vector3(),dx=(hi.x-lo.x)/nx,dy=(hi.y-lo.y)/ny,dz=(hi.z-lo.z)/nz;
+  const range=(v,r,l,d,n)=>[Math.max(0,Math.ceil((v-r-l)/d-.5)),Math.min(n-1,Math.floor((v+r-l)/d-.5))];
   const visibleParent=l=>{for(let o=l.parent;o;o=o.parent)if(!o.visible)return false;return true;};
-  return {update(dark,t){enabled.value=dark?1:0;if(!dark)return false;
-    const lamps=sceneData.lights.map(({light:l})=>{l.getWorldPosition(p);return {x:p.x,y:p.y,z:p.z,c:l.color,power:visibleParent(l)?l.intensity:0,range:l.distance};});
-    const stamp=lamps.map(l=>l.power).join(',');if(stamp===lastStamp||t-lastBuild<.35)return false;
-    lastStamp=stamp;lastBuild=t;const live=lamps.filter(l=>l.power>0);let k=0;
-    // Softened inverse-square light with a smooth finite falloff, in linear color.
-    for(let iz=0;iz<nz;iz++){const z=lo.z+(hi.z-lo.z)*(iz+.5)/nz;for(let iy=0;iy<ny;iy++){const y=lo.y+(hi.y-lo.y)*(iy+.5)/ny;for(let ix=0;ix<nx;ix++){const x=lo.x+(hi.x-lo.x)*(ix+.5)/nx;let r=0,g=0,b=0;
-      for(const l of live){const dx=x-l.x,dy=y-l.y,dz=z-l.z,d2=dx*dx+dy*dy+dz*dz,rr=l.range*l.range;if(d2>=rr)continue;const f=Math.max(0,1-d2/rr),v=l.power*f*f/(1.65+d2)*.36;r+=l.c.r*v;g+=l.c.g*v;b+=l.c.b*v;}
-      data[k++]=Math.min(255,Math.round(r*85));data[k++]=Math.min(255,Math.round(g*85));data[k++]=Math.min(255,Math.round(b*85));data[k++]=255;
-    }}}tex.needsUpdate=true;return true;
+  const movable=new Set([sceneData.tvLight,...sceneData.people.map(a=>a.desk.monitorLight)]);
+  const wallRoots=new Set([...sceneData.wallBack,...sceneData.wallLeft,sceneData.eastWall,sceneData.southWall]);
+  const wallControlled=l=>{for(let o=l.parent;o;o=o.parent)if(wallRoots.has(o))return true;return false;};
+  sceneData.room.updateMatrixWorld(true);
+  let staticSources=0,switchableSources=0,bakedCells=0,compositions=0,composeMs=0;
+  function add(source,delta){
+    if(!delta)return;
+    const [r,g,b]=source.color,indices=source.indices,weights=source.weights;
+    for(let j=0;j<indices.length;j++){const o=indices[j],f=weights[j]*delta;sum[o]+=r*f;sum[o+1]+=g*f;sum[o+2]+=b*f;}
+  }
+  const channels=[];
+  for(const {light:l,power} of sceneData.lights){
+    l.getWorldPosition(p);
+    const radius=l.distance,rr=radius*radius,indices=[],weights=[];
+    const [x0,x1]=range(p.x,radius,lo.x,dx,nx),[y0,y1]=range(p.y,radius,lo.y,dy,ny),[z0,z1]=range(p.z,radius,lo.z,dz,nz);
+    for(let z=z0;z<=z1;z++){const zz=lo.z+(z+.5)*dz-p.z;
+      for(let y=y0;y<=y1;y++){const yy=lo.y+(y+.5)*dy-p.y;
+        for(let x=x0;x<=x1;x++){const xx=lo.x+(x+.5)*dx-p.x,d2=xx*xx+yy*yy+zz*zz;if(d2>=rr)continue;
+          const f=1-d2/rr;indices.push((z*ny*nx+y*nx+x)*3);weights.push(f*f/(1.65+d2)*.36*85);}
+      }
+    }
+    const source={light:l,color:[l.color.r,l.color.g,l.color.b],indices:new Uint32Array(indices),weights:new Float32Array(weights),applied:0};
+    bakedCells+=indices.length;
+    if(movable.has(l)||wallControlled(l)){channels.push(source);switchableSources++;}
+    else{add(source,power);staticSources++;}
+  }
+  const bakeMs=performance.now()-started;
+  let dirty=true;
+  return {stats:()=>({staticSources,switchableSources,bakedCells,bakeMs,compositions,composeMs}),update(dark){
+    enabled.value=dark?1:0;if(!dark)return false;
+    const ts=performance.now();let changed=dirty;
+    for(const channel of channels){const value=visibleParent(channel.light)?channel.light.intensity:0;
+      if(value===channel.applied)continue;add(channel,value-channel.applied);channel.applied=value;changed=true;}
+    if(!changed)return false;
+    for(let i=0,j=0;i<data.length;i+=4,j+=3){
+      data[i]=Math.min(255,Math.max(0,Math.round(sum[j])));data[i+1]=Math.min(255,Math.max(0,Math.round(sum[j+1])));data[i+2]=Math.min(255,Math.max(0,Math.round(sum[j+2])));data[i+3]=255;
+    }
+    dirty=false;tex.needsUpdate=true;compositions++;composeMs=performance.now()-ts;return true;
   },dispose(){tex.dispose();}};
 }
 function buildOffice(scene){
@@ -95,7 +129,7 @@ function buildOffice(scene){
     const dome=new THREE.Mesh(new THREE.SphereGeometry(.17,12,8),new THREE.MeshBasicMaterial({color:0xbbe4ec,transparent:true,opacity:.24,depthWrite:false}));dome.position.y=.274;dome.castShadow=false;g.add(dome);sphere(g,.014,-.101,.365,.103,0xffffff,.55,2.5,.55);return g;
   }
   const room=group(scene),lights=[];
-  function softLight(parent,color,x,y,z,power,range){const l=new THREE.PointLight(color,0,range,2);l.position.set(x,y,z);parent.add(l);lights.push({light:l,power});return l;}
+  function softLight(parent,color,x,y,z,power,range){const l=new THREE.Object3D();l.name='Baked light source';l.color=new THREE.Color(color);l.intensity=0;l.distance=range;l.position.set(x,y,z);parent.add(l);lights.push({light:l,power});return l;}
   function lampShade(color,emissive){return new THREE.MeshStandardMaterial({color,emissive,emissiveIntensity:0,roughness:.5});}
   const shades=[];
   function accent(parent,x,y,z,w,power,range){
@@ -862,7 +896,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         camera.layers.enable(1);scene.background=background;renderer.autoClear=autoClear;
       }
       const v=new THREE.Vector3(), breaks=new Map(), socialState={}, meetingState={}, loungeState={}, horseState={}, horseMotion={}, deskPowers=TEAM.map(()=>({})), paths=sceneData.people.map(()=>({})), lastFrame={t:0};
-      let lastShadow=-Infinity,shadowDark=null,shadowCut=null,perfAt=0,frameSum=0,frameCount=0,fastFrames=0,performanceMode=false,lastPerformanceSwitch=-Infinity,lastDoor=-9,lastLid=-9;
+      let lastShadow=-Infinity,shadowCut=null,perfAt=0,frameSum=0,frameCount=0,fastFrames=0,performanceMode=false,lastPerformanceSwitch=-Infinity,lastDoor=-9,lastLid=-9;
       // Characters are rendered live in both quality modes. A throttled sun
       // shadow map freezes their old silhouettes for ~180ms, then jumps. Keep
       // architecture in the cached map and draw smooth live actor shadows instead.
@@ -904,11 +938,11 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         scene.background.copy(dayTint);scene.fog.color.copy(scene.background);
         ambient.intensity=dark?.43:1.35;
         sun.intensity=dark?.17:2.55;
-        sun.color.lerp(dark?sunNight:sunDay,.075);
+        sun.color.copy(dark?sunNight:sunDay);
         sceneData.morningPatches.visible=!dark;
 
         fill.intensity=dark?.20:.38;
-        ambient.color.lerp(dark?ambNight:ambDay,.075);
+        ambient.color.copy(dark?ambNight:ambDay);
         for(const {light,power} of sceneData.lights)light.intensity=dark?power:0;
         for(const mat of sceneData.shades)mat.emissiveIntensity=dark?.85:.02;
         const sec=Math.floor(Date.now()/1000);if(sec!==clockSecond){clockSecond=sec;const clock=manilaClock(sec*1000);sceneData.hourHand.rotation.y=-clock.hour*Math.PI/180;sceneData.minuteHand.rotation.y=-clock.minute*Math.PI/180;sceneData.secondHand.rotation.y=-clock.second*Math.PI/180;}
@@ -1050,7 +1084,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         const cut=(camera.position.z>=-1?'b':'s')+(camera.position.x>=-1?'l':'e');
         const door=sceneData.fridgeDoor.rotation.y,lid=sceneData.trashLid.rotation.x;
         const fixtureChanged=Math.abs(door-lastDoor)>.30||Math.abs(lid-lastLid)>.30;
-        if((fixtureChanged&&t-lastShadow>=(performanceMode?.5:.18))||shadowDark!==dark||shadowCut!==cut){renderer.shadowMap.needsUpdate=true;lastShadow=t;shadowDark=dark;shadowCut=cut;lastDoor=door;lastLid=lid;}
+        if((fixtureChanged&&t-lastShadow>=(performanceMode?.5:.18))||shadowCut!==cut){renderer.shadowMap.needsUpdate=true;lastShadow=t;shadowCut=cut;lastDoor=door;lastLid=lid;}
         // Project a low-poly silhouette from the actual animated body and limb
         // pivots. Unlike a frozen shadow map, the cast shape changes every frame.
         contactMat.opacity=rugMat.opacity=dark?.43:.67;
@@ -1089,8 +1123,8 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         renderer.domElement.dataset.shadowOffsetError=shadowError.toFixed(5);
         renderer.domElement.dataset.shadowActors=String(shadowActorCount);
         renderer.domElement.dataset.shadowPatches=String(floorCount);
-        for(const {light} of sceneData.lights)light.visible=false;
-        const lightChanged=lightField.update(dark,t);
+        const lightChanged=lightField.update(dark);
+        if(lightChanged||!renderer.domElement.dataset.bakedStaticLights){const stats=lightField.stats();Object.assign(renderer.domElement.dataset,{lighting:'baked-volume',bakedStaticLights:String(stats.staticSources),bakedSwitchableLights:String(stats.switchableSources),bakedLightCells:String(stats.bakedCells),bakedLightMs:stats.bakeMs.toFixed(2),lightmapCompositions:String(stats.compositions),lightmapComposeMs:stats.composeMs.toFixed(2)});}
         renderCached(dark,lightChanged,performanceMode,cut);
         if(elapsed>0&&elapsed<4){frameSum+=elapsed;frameCount++;}if(t-perfAt>2&&frameCount>2){const ms=1000*frameSum/frameCount;renderer.domElement.dataset.frameMs=ms.toFixed(1);renderer.domElement.dataset.renderCalls=String(renderer.info.render.calls);renderer.domElement.dataset.triangles=String(renderer.info.render.triangles);renderer.domElement.dataset.renderDpr=renderDpr.toFixed(2);if(ms>60){setPerformanceMode(true);fastFrames=0;if(renderDpr>.60){renderDpr=Math.max(.60,renderDpr*.90);renderer.setPixelRatio(renderDpr);}}else if(ms<32){fastFrames++;if(renderDpr<maxDpr&&fastFrames>=6){renderDpr=Math.min(maxDpr,renderDpr*1.08);renderer.setPixelRatio(renderDpr);fastFrames=0;}else if(renderDpr>=maxDpr&&fastFrames>=6&&performanceMode&&t-lastPerformanceSwitch>=45){setPerformanceMode(false);fastFrames=0;}else if(renderDpr>=maxDpr&&!performanceMode){fastFrames=0;}}else fastFrames=0;perfAt=t;frameSum=0;frameCount=0;}
 
