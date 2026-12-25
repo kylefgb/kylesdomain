@@ -163,14 +163,16 @@ const furnishing=[
   ...[[-10,-6.9],[10.2,-6.7],[-10,6.75]].map(([x,z])=>rect(x,z,.9,.9))
 ];
 const chairs=HOME_SEATS.map(([x,z])=>rect(x,z,1.02,.90));
+const obstaclesByAgent=[...HOME_SEATS.map((_,i)=>[...furnishing,...chairs.filter((_,j)=>j!==i)]),[...furnishing,...chairs]];
+const obstaclesFor=i=>obstaclesByAgent[i]||obstaclesByAgent[HOME_SEATS.length];
 export function clearFloor(x,z,i,space=.31){
   if(x < -10.75+space||x > 10.74-space||z < -7.72+space||z > 7.81-space)return false;
-  return ![...furnishing,...chairs.filter((_,j)=>j!==i)].some(([l,t,r,b])=>x>l-space&&x<r+space&&z>t-space&&z<b+space);
+  return !obstaclesFor(i).some(([l,t,r,b])=>x>l-space&&x<r+space&&z>t-space&&z<b+space);
 }
 // Exact segment-versus-expanded-rectangle intersection, including corner grazing.
 const lineClear=(a,b,i)=>{
   if(!clearFloor(...a,i)||!clearFloor(...b,i))return false;
-  for(const r of [...furnishing,...chairs.filter((_,j)=>j!==i)]){
+  for(const r of obstaclesFor(i)){
     let lo=0,hi=1;
     for(let k=0;k<2;k++){
       const low=r[k]-.315,high=r[k+2]+.315,d=b[k]-a[k];
@@ -202,6 +204,13 @@ export function navigationPeers(positions,i,novaSleeping=false){
  if(novaSleeping&&i!==4){peers.push([NAP_SPOT[0],NAP_SPOT[1]-.80],[NAP_SPOT[0],NAP_SPOT[1]+.80]);}
  return peers;
 }
+// Grid geometry is fixed; memoize static neighbor checks, but always check live peers.
+const gridEdgeCaches=Array.from({length:HOME_SEATS.length+1},()=>new Map());
+const gridDirections=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+function priorityQueue(){
+  const heap=[];let next=0;const better=(a,b)=>a.f<b.f||(a.f===b.f&&a.order>b.order);
+  return {get length(){return heap.length;},push(item){item.order=next++;let n=heap.length;heap.push(item);while(n){const p=(n-1)>>1;if(!better(heap[n],heap[p]))break;[heap[n],heap[p]]=[heap[p],heap[n]];n=p;}},pop(){const top=heap[0],last=heap.pop();if(heap.length){heap[0]=last;let n=0;while(true){let a=n*2+1,b=a+1;if(a>=heap.length)break;let c=b<heap.length&&better(heap[b],heap[a])?b:a;if(!better(heap[c],heap[n]))break;[heap[c],heap[n]]=[heap[n],heap[c]];n=c;}}return top;}};
+}
 export function walkPath(start,end,i,peers=[]){
   const from=seatAccess.find(({seat,entry})=>at(start,seat)||(!clearFloor(...start,i)&&inSeatLane(start,seat,entry)));
   const to=seatAccess.find(({seat})=>at(end,seat));
@@ -215,9 +224,11 @@ export function walkPath(start,end,i,peers=[]){
     function nearest(p){const [x,z]=grid(p);let best=null,dist=Infinity;for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++){const q=[x+dx,z+dz],w=world(q),d=Math.hypot(w[0]-p[0],w[1]-p[1]);if(d<dist&&pass(p,w)){best=q;dist=d;}}return best;}
     const source=nearest(a),dest=nearest(b);
     if(!source||!dest)return [];
-    const k0=key(...source),kd=key(...dest),open=[{g:source,c:0,f:Math.hypot(source[0]-dest[0],source[1]-dest[1])}],cost=new Map([[k0,0]]),parent=new Map();let found=false;
-    while(open.length){open.sort((a,b)=>b.f-a.f);const cur=open.pop(),k=key(...cur.g);if(cur.c!==cost.get(k))continue;if(k===kd){found=true;break;}
-      for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const g=[cur.g[0]+dx,cur.g[1]+dz],kk=key(...g),c=cur.c+Math.hypot(dx,dz);if(c>=(cost.get(kk)??Infinity)||!pass(world(cur.g),world(g)))continue;cost.set(kk,c);parent.set(kk,k);open.push({g,c,f:c+Math.hypot(g[0]-dest[0],g[1]-dest[1])});}
+    const k0=key(...source),kd=key(...dest),open=priorityQueue(),cost=new Map([[k0,0]]),parent=new Map();open.push({g:source,c:0,f:Math.hypot(source[0]-dest[0],source[1]-dest[1])});let found=false;
+    const edges=gridEdgeCaches[i]||gridEdgeCaches[HOME_SEATS.length];if(edges.size>45000)edges.clear();
+    const gridPass=(a,b,dir)=>{const k=((a[0]+60)*128+(a[1]+60))*8+dir;const u=world(a),v=world(b);let ok=edges.get(k);if(ok===undefined){ok=lineClear(u,v,i);edges.set(k,ok);}return ok&&peerLineClear(u,v,peers);};
+    while(open.length){const cur=open.pop(),k=key(...cur.g);if(cur.c!==cost.get(k))continue;if(k===kd){found=true;break;}
+      for(let dir=0;dir<gridDirections.length;dir++){const [dx,dz]=gridDirections[dir],g=[cur.g[0]+dx,cur.g[1]+dz],kk=key(...g),c=cur.c+Math.hypot(dx,dz);if(c>=(cost.get(kk)??Infinity)||!gridPass(cur.g,g,dir))continue;cost.set(kk,c);parent.set(kk,k);open.push({g,c,f:c+Math.hypot(g[0]-dest[0],g[1]-dest[1])});}
     }
     if(!found)return [];
     const raw=[b];let k=kd;while(k!==k0){raw.push(world(k.split(',').map(Number)));k=parent.get(k);}raw.push(world(source));raw.reverse();

@@ -2,6 +2,7 @@
 import {useRef,useEffect,useState} from 'react';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {TEAM,STATUS,isBusy,isAvailable,breakMotion,socialVisit,MEETING_SPOTS,DESK_STYLES,DESK_POSITIONS,BREAK_SPOTS,HOME_SEATS,navigate,breakActivity,PARTITION_X,GLASS_SECTIONS,MEETING_TABLE,MEETING_CHAIRS,manilaClock,idleDeskMotion,teamMeeting,GAME_SEATS,TV_POSITION,TRASH_SPOT,agentBreak,isSofaSeat,monitorYaw,navigationPeers,NAP_SPOT,VISITOR_SPAWN,visitorTick,deskMonitorPower,loungeVisit,markTVActivity} from './team';
 import OfficeFallback from './OfficeFallback';
@@ -19,9 +20,40 @@ const ACTIVITIES=[
   {position:[4.45,4.90],rotation:-Math.PI/2,kind:'books'},
   {position:[9.1,-6.7],rotation:-Math.PI/2,kind:'plant'}
 ];
+// Precompute a compact colored illumination field instead of running twenty+
+ // per-pixel point light calculations. Every lamp, screen and TV contributes its
+ // actual position, color, power and range; night lighting remains spatial.
+function createOfficeLightField(sceneData){
+  const nx=64,ny=20,nz=48,lo=new THREE.Vector3(-11.7,-.1,-8.6),hi=new THREE.Vector3(11.7,6.3,8.6);
+  const data=new Uint8Array(nx*ny*nz*4),tex=new THREE.Data3DTexture(data,nx,ny,nz);
+  tex.format=THREE.RGBAFormat;tex.type=THREE.UnsignedByteType;tex.minFilter=tex.magFilter=THREE.LinearFilter;tex.unpackAlignment=1;tex.needsUpdate=true;
+  const enabled={value:0},lightMap={value:tex},min={value:lo},inv={value:new THREE.Vector3(1/(hi.x-lo.x),1/(hi.y-lo.y),1/(hi.z-lo.z))};
+  const materials=new Set();sceneData.room.traverse(o=>{if(o.isMesh&&(o.material?.isMeshStandardMaterial||o.material?.isMeshLambertMaterial))materials.add(o.material);});
+  for(const mat of materials){
+    mat.onBeforeCompile=shader=>{
+      Object.assign(shader.uniforms,{officeNight:enabled,officeLightField:lightMap,officeLightMin:min,officeLightInv:inv});
+      shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vOfficePosition;').replace('#include <project_vertex>','#include <project_vertex>\nvOfficePosition = (modelMatrix * vec4(transformed,1.0)).xyz;');
+      shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vOfficePosition;\nuniform float officeNight;\nuniform highp sampler3D officeLightField;\nuniform vec3 officeLightMin;\nuniform vec3 officeLightInv;')
+      .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nif(officeNight > 0.5){vec3 uvw=clamp((vOfficePosition-officeLightMin)*officeLightInv,0.0,1.0);vec3 field=texture(officeLightField,uvw).rgb*3.0;reflectedLight.indirectDiffuse += diffuseColor.rgb * field;}');
+    };
+    mat.customProgramCacheKey=()=> 'office-lightfield-v1';mat.needsUpdate=true;
+  }
+  let lastStamp='',lastBuild=-Infinity;const p=new THREE.Vector3();
+  const visibleParent=l=>{for(let o=l.parent;o;o=o.parent)if(!o.visible)return false;return true;};
+  return {update(dark,t){enabled.value=dark?1:0;if(!dark)return false;
+    const lamps=sceneData.lights.map(({light:l})=>{l.getWorldPosition(p);return {x:p.x,y:p.y,z:p.z,c:l.color,power:visibleParent(l)?l.intensity:0,range:l.distance};});
+    const stamp=lamps.map(l=>l.power).join(',');if(stamp===lastStamp||t-lastBuild<.35)return false;
+    lastStamp=stamp;lastBuild=t;const live=lamps.filter(l=>l.power>0);let k=0;
+    // Softened inverse-square light with a smooth finite falloff, in linear color.
+    for(let iz=0;iz<nz;iz++){const z=lo.z+(hi.z-lo.z)*(iz+.5)/nz;for(let iy=0;iy<ny;iy++){const y=lo.y+(hi.y-lo.y)*(iy+.5)/ny;for(let ix=0;ix<nx;ix++){const x=lo.x+(hi.x-lo.x)*(ix+.5)/nx;let r=0,g=0,b=0;
+      for(const l of live){const dx=x-l.x,dy=y-l.y,dz=z-l.z,d2=dx*dx+dy*dy+dz*dz,rr=l.range*l.range;if(d2>=rr)continue;const f=Math.max(0,1-d2/rr),v=l.power*f*f/(1.65+d2)*.36;r+=l.c.r*v;g+=l.c.g*v;b+=l.c.b*v;}
+      data[k++]=Math.min(255,Math.round(r*85));data[k++]=Math.min(255,Math.round(g*85));data[k++]=Math.min(255,Math.round(b*85));data[k++]=255;
+    }}}tex.needsUpdate=true;return true;
+  },dispose(){tex.dispose();}};
+}
 function buildOffice(scene){
   const mats=new Map(),geometryCache=new Map();
-  const mat=(color,emissive=0)=>{const key=color+':'+emissive;if(!mats.has(key))mats.set(key,new THREE.MeshStandardMaterial({color,roughness:.75,metalness:0,emissive,emissiveIntensity:emissive?.22:0}));return mats.get(key);};
+  const mat=(color,emissive=0)=>{const key=color+':'+emissive;if(!mats.has(key))mats.set(key,new THREE.MeshLambertMaterial({color,emissive,emissiveIntensity:emissive?.22:0}));return mats.get(key);};
   const box=(parent,w,h,d,x,y,z,color,opts={})=>{
     const soft=opts.round!==false&&w>=.22&&h>=.22&&d>=.22&&Math.max(w,h,d)<=4.4;
     const radius=soft?Math.min(.075,w*.20,h*.22,d*.20):0,key=[w,h,d,radius].join(':');
@@ -310,7 +342,7 @@ function buildOffice(scene){
   box(tv,.45,.11,.24,0,.76,.04,0x344b49);box(tv,.30,.026,.04,0,.825,.16,0x82bba9);
   box(tv,2.60,1.50,.14,0,1.66,0,0x2b4243);box(tv,.22,.28,.15,0,.80,0,0x405d59);
   const tvCanvas=document.createElement('canvas');tvCanvas.width=SCREEN_W;tvCanvas.height=SCREEN_H;drawTelevision(tvCanvas,false,0);
-  const tvTex=new THREE.CanvasTexture(tvCanvas);tvTex.colorSpace=THREE.SRGBColorSpace;const tvDisplay=new THREE.Mesh(new THREE.PlaneGeometry(2.47,1.38),new THREE.MeshBasicMaterial({map:tvTex,toneMapped:false}));tvDisplay.position.set(0,1.66,.078);tv.add(tvDisplay);
+  const tvTex=new THREE.CanvasTexture(tvCanvas);tvTex.generateMipmaps=false;tvTex.minFilter=THREE.LinearFilter;tvTex.colorSpace=THREE.SRGBColorSpace;const tvDisplay=new THREE.Mesh(new THREE.PlaneGeometry(2.47,1.38),new THREE.MeshBasicMaterial({map:tvTex,toneMapped:false}));tvDisplay.position.set(0,1.66,.078);tv.add(tvDisplay);
   const tvLight=softLight(tv,0x84bde0,0,1.60,.35,4.0,5);
   // Low-profile tabletop accessories add depth without occupying walking lanes.
   const cupHandle=new THREE.Mesh(new THREE.TorusGeometry(.065,.018,6,12),mat(0xf5e8cd));cupHandle.position.set(4.24,1.0,4.60);cupHandle.rotation.y=Math.PI/2;room.add(cupHandle);
@@ -351,7 +383,7 @@ function buildOffice(scene){
     function display(w,h,x,y,z,j,mode="default",yaw=0){
       const canvas=document.createElement('canvas');canvas.width=mode==="portrait"?100:SCREEN_W;canvas.height=mode==="portrait"?160:SCREEN_H;
       if(mode==='game')drawGameScreen(canvas,'Rally',0,true);else if(mode==='portrait')drawPortraitScreen(canvas,'offline',0);else drawScreen(canvas,i,j,'offline',0);
-      const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+      const texture=new THREE.CanvasTexture(canvas);texture.generateMipmaps=false;texture.minFilter=THREE.LinearFilter;texture.colorSpace=THREE.SRGBColorSpace;
       const material=new THREE.MeshBasicMaterial({map:texture,toneMapped:false});
       const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),material);mesh.position.set(x,y,z);mesh.rotation.y=yaw;d.add(mesh);displays.push({canvas,texture,j,mode,last:''});
     }
@@ -496,14 +528,70 @@ function buildOffice(scene){
   const visitorFixtures={fridge,trash,coffee,water,books:shelf,tv,sofa,...Object.fromEntries(visitorMeetingChairs.map((chair,i)=>["chair"+i,chair])),...Object.fromEntries(plants.flatMap((plant,i)=>plant?[['plant'+i,plant]]:[]))};Object.entries(visitorFixtures).forEach(([id,g])=>g.traverse(o=>{if(o.isMesh)o.userData.visitorFixture=id;}));
   let wallBack=room.children.filter(o=>o.position.z < -7.30&&o.position.y>=.18);
   let wallLeft=room.children.filter(o=>o.position.x < -10.60&&o.position.y>=.18);
-  // Batch only direct static architectural meshes; keep movable fixtures, characters and mapped materials separate.
-  const backSet=new Set(wallBack),leftSet=new Set(wallLeft),buckets=new Map();let staticSaved=0;
-  for(const m of [...room.children]){if(!m.isMesh||m.isInstancedMesh||!m.visible||m.userData.visitorFixture||Array.isArray(m.material)||m.material.transparent||m.material.map||m.material.emissiveMap)continue;
-    const cut=leftSet.has(m)?'left':backSet.has(m)?'back':'fixed';const key=[m.geometry.uuid,m.material.uuid,m.castShadow,m.receiveShadow,cut].join('|');if(!buckets.has(key))buckets.set(key,{cut,list:[]});buckets.get(key).list.push(m);}
-  const removed=new Set(),backBatches=[],leftBatches=[];
-  for(const {cut,list} of buckets.values()){if(list.length<3)continue;const first=list[0],batch=new THREE.InstancedMesh(first.geometry,first.material,list.length);batch.name='Static architecture '+cut;batch.castShadow=first.castShadow;batch.receiveShadow=first.receiveShadow;
-    list.forEach((m,i)=>{m.updateMatrix();batch.setMatrixAt(i,m.matrix);removed.add(m);room.remove(m);});batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();room.add(batch);staticSaved+=list.length-1;if(cut==='back')backBatches.push(batch);if(cut==='left')leftBatches.push(batch);}
-  wallBack=wallBack.filter(m=>!removed.has(m)).concat(backBatches);wallLeft=wallLeft.filter(m=>!removed.has(m)).concat(leftBatches);
+  // Bake stationary colored geometry into a handful of vertex-colored meshes.
+  // Respect cutaway visibility, picking boundaries and individually animated parts.
+  const baseMaterials=new Set(mats.values()), bakedMaterial=new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true});
+  const dynamicRoots=new Set([hourHand,minuteHand,secondHand,fridgeDoor,trashLid,steam,waterFlow,vg,...people.map(p=>p.g)]);
+  const scopes=new Set([room,southWall,eastWall,...Object.values(visitorFixtures)]);
+  const backSet=new Set(wallBack),leftSet=new Set(wallLeft);
+  let staticSaved=0;
+  room.updateMatrixWorld(true);
+  function bake(scope,children,cut='fixed',excluded=new Set(),tag=null,agent=null){
+    const buckets=new Map(),inv=new THREE.Matrix4().copy(scope.matrixWorld).invert(),transform=new THREE.Matrix4();
+    function scan(o){
+      if(excluded.has(o)||dynamicRoots.has(o)||!o.visible)return;
+      if(o.isMesh&&baseMaterials.has(o.material)&&o.material.emissive.getHex()===0&&!o.material.transparent&&!o.material.map){
+        const key=o.castShadow+'|'+o.receiveShadow;
+        if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(o);
+      }
+      for(const c of o.children)scan(c);
+    }
+    for(const c of children)scan(c);
+    const created=[];
+    for(const list of buckets.values()){
+      if(list.length<2)continue;
+      const geos=list.map(o=>{
+        let g=o.geometry.clone();
+        for(const attr of Object.keys(g.attributes))if(attr!=='position'&&attr!=='normal')g.deleteAttribute(attr);
+        if(!g.index){const welded=mergeVertices(g,1e-5);g.dispose();g=welded;}
+        g.applyMatrix4(transform.multiplyMatrices(inv,o.matrixWorld));
+        const c=o.material.color,arr=new Float32Array(g.attributes.position.count*3);
+        for(let j=0;j<arr.length;j+=3){arr[j]=c.r;arr[j+1]=c.g;arr[j+2]=c.b;}
+        g.setAttribute('color',new THREE.BufferAttribute(arr,3));return g;
+      });
+      const merged=mergeGeometries(geos,false);for(const g of geos)g.dispose();if(!merged)continue;
+      const m=new THREE.Mesh(merged,bakedMaterial);m.castShadow=list[0].castShadow;m.receiveShadow=list[0].receiveShadow;m.name='Baked office '+cut;
+      if(tag)m.userData.visitorFixture=tag;if(agent)m.userData.agent_id=agent;
+      for(const o of list)o.removeFromParent();scope.add(m);created.push(m);staticSaved+=list.length-1;
+    }
+    return created;
+  }
+  const fixedChildren=[...room.children].filter(o=>!backSet.has(o)&&!leftSet.has(o)&&!scopes.has(o));
+  const excluded=new Set([...scopes,...dynamicRoots]);excluded.delete(room);
+  const backBatches=bake(room,[...backSet].filter(o=>!leftSet.has(o)&&!scopes.has(o)),'back',excluded);
+  const leftBatches=bake(room,[...leftSet].filter(o=>!scopes.has(o)),'left',excluded);
+  bake(room,fixedChildren,'fixed',excluded);
+  // Individual fixture scopes retain raycast identity; animated doors/lids are excluded from their stationary shell.
+  for(const [id,g] of Object.entries(visitorFixtures))bake(g,[...g.children],id,new Set([...scopes].filter(o=>o!==g)),id);
+  for(const g of [southWall,eastWall]){g.visible=true;bake(g,[...g.children],g.name,excluded);g.visible=false;}
+  for(const p of people){
+    const agent=p.team.agent_id,skip=new Set(p.body.children.filter(o=>!o.isMesh));
+    bake(p.body,[...p.body.children],'torso',skip,null,agent);
+    bake(p.head,[...p.head.children],'head',new Set(p.eyes),null,agent);
+    for(const {arm,fore} of p.arms){bake(arm,[...arm.children],'upper arm',new Set([fore]),null,agent);bake(fore,[...fore.children],'forearm',new Set(fore.children.filter(o=>!o.isMesh)),null,agent);}
+    for(const {leg,shin} of p.legs)bake(shin,[...shin.children],'shoe and lower leg',new Set(),null,agent);
+  }
+  wallBack=wallBack.filter(m=>m.parent===room).concat(backBatches);wallLeft=wallLeft.filter(m=>m.parent===room).concat(leftBatches);
+
+  // Static geometry can be cached with depth when the visitor is not orbiting.
+  // Keep every animated element, dynamic canvas screen and transparent surface
+  // in the live pass. Glass is rendered after people so intervening panes remain visible.
+  const dynamicMaps=new Set([...wallDisplays.map(p=>p.texture),tvTex,...desks.flatMap(d=>d.displays.map(p=>p.texture))]);
+  room.traverse(o=>{
+    if(!o.isMesh)return;
+    let movable=false;for(let a=o;a&&a!==room;a=a.parent)if(dynamicRoots.has(a)||a===hourHand||a===minuteHand||a===secondHand){movable=true;break;}
+    if(!movable&&!o.material.transparent&&!dynamicMaps.has(o.material.map))o.layers.set(1);
+  });
 
   return {staticSaved,people,visitor,visitorFixtures,sky,cityPortal,room,loungeShade,lights,shades,hourHand,minuteHand,secondHand,wallBack,wallLeft,southWall,eastWall,wallDisplays,morningPatches,portraitMaterials,portraitLights,fridge,fridgeDoor,steam,waterFlow,trash,trashLid,tvCanvas,tvTex,tvLight};
 }
@@ -521,7 +609,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
       scene=new THREE.Scene();scene.background=new THREE.Color(0xf7faf8);scene.fog=new THREE.Fog(0xf7faf8,55,110);
       const cameraPosition=new THREE.Vector3(27,29,31);
       camera=new THREE.OrthographicCamera(-15,15,12,-12,.1,150);
-      renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
+      renderer=new THREE.WebGLRenderer({antialias:false,alpha:false,powerPreference:'high-performance'});
       const maxDpr=Math.min(window.devicePixelRatio||1,1.35);let renderDpr=maxDpr;renderer.setPixelRatio(renderDpr);renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;el.prepend(renderer.domElement);
       camera.position.copy(cameraPosition);camera.lookAt(0,1.5,0);
       controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1.7,0);controls.enableDamping=true;controls.dampingFactor=.065;controls.minZoom=.64;controls.maxZoom=2.1;controls.minPolarAngle=.38;controls.maxPolarAngle=1.20;controls.minAzimuthAngle=-Infinity;controls.maxAzimuthAngle=Infinity;controls.enablePan=true;controls.screenSpacePanning=true;controls.update();
@@ -529,23 +617,62 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
       sun=new THREE.DirectionalLight(0xffc783,3.0);sun.position.set(8,18,-13);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-18;sun.shadow.camera.right=18;sun.shadow.camera.top=16;sun.shadow.camera.bottom=-16;sun.shadow.camera.near=.5;sun.shadow.camera.far=65;sun.shadow.bias=-.0006;sun.shadow.normalBias=.04;scene.add(sun);
       fill=new THREE.DirectionalLight(0xc5dfeb,.65);fill.position.set(14,8,-5);scene.add(fill);
       sceneData=buildOffice(scene);
+      camera.layers.enable(1);ambient.layers.enable(1);sun.layers.enable(1);fill.layers.enable(1);
+      const lightField=createOfficeLightField(sceneData);
       let hostW=1,hostH=1;const resize=()=>{let w=Math.max(el.clientWidth,1),h=Math.max(el.clientHeight,1);hostW=w;hostH=h;let aspect=w/h;let vertical= Math.max(23.3,32.4/aspect);camera.left=-vertical*aspect/2;camera.right=vertical*aspect/2;camera.top=vertical/2;camera.bottom=-vertical/2;camera.updateProjectionMatrix();renderer.setSize(w,h,false);};
       observer=new ResizeObserver(resize);observer.observe(el);resize();
-      const pointer=new THREE.Vector2(),ray=new THREE.Raycaster();let manualFridge=false,manualTrash=false;const visitorState={};const floorPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-.16);
+      const pointer=new THREE.Vector2(),ray=new THREE.Raycaster();ray.layers.enable(1);let manualFridge=false,manualTrash=false;const visitorState={};const floorPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-.16);
       const onDown=e=>{down=[e.clientX,e.clientY]};
       const onUp=e=>{if(!down||Math.hypot(down[0]-e.clientX,down[1]-e.clientY)>5)return;const rect=renderer.domElement.getBoundingClientRect();pointer.x=(e.clientX-rect.left)/rect.width*2-1;pointer.y=-(e.clientY-rect.top)/rect.height*2+1;ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(sceneData.people.map(p=>p.g),true).find(h=>h.object.userData.agent_id);if(hit){if(latest.current.visitorMode){visitorState.request={kind:"greet",index:TEAM.findIndex(a=>a.agent_id===hit.object.userData.agent_id)};}else latest.current.onSelect(hit.object.userData.agent_id);return;}if(latest.current.visitorMode){const fixture=ray.intersectObjects(Object.values(sceneData.visitorFixtures),true).find(h=>h.object.userData.visitorFixture);if(fixture){visitorState.request={kind:"fixture",fixture:fixture.object.userData.visitorFixture};return;}}if(ray.intersectObject(sceneData.fridge,true).length){manualFridge=!manualFridge;return;}if(ray.intersectObject(sceneData.trash,true).length){manualTrash=!manualTrash;return;}if(latest.current.visitorMode){const point=ray.ray.intersectPlane(floorPlane,new THREE.Vector3());if(point)visitorState.request={kind:"point",point:[point.x,point.z]};}};
       const onContextLost=e=>{e.preventDefault();disposed=true;cancelAnimationFrame(frame);setFailed(true);};
       renderer.domElement.addEventListener('webglcontextlost',onContextLost);
       renderer.domElement.addEventListener('pointerdown',onDown);renderer.domElement.addEventListener('pointerup',onUp);
       world.current={camera,controls,reset:()=>{camera.position.copy(cameraPosition);camera.zoom=1;controls.target.set(0,1.7,0);camera.updateProjectionMatrix();controls.update();},renderer};
+      // Cache a full-depth static room pass on slow devices. Dynamic avatars,
+      // props, screens and glass are still rendered each frame over its real depth.
+      const cachedRenderSupported=renderer.extensions.has('EXT_color_buffer_float');
+      const cacheTarget=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,depthBuffer:true,stencilBuffer:false,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});
+      cacheTarget.depthTexture=new THREE.DepthTexture(1,1,THREE.UnsignedIntType);
+      const copyScene=new THREE.Scene(),copyCamera=new THREE.Camera(),copyGeo=new THREE.PlaneGeometry(2,2);
+      const copyMat=new THREE.ShaderMaterial({uniforms:{colorTex:{value:cacheTarget.texture},depthTex:{value:cacheTarget.depthTexture}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}',fragmentShader:'varying vec2 vUv;uniform sampler2D colorTex;uniform sampler2D depthTex;void main(){gl_FragColor=texture2D(colorTex,vUv);gl_FragDepth=texture2D(depthTex,vUv).r;\nif(gl_FragDepth<.999999){\n#include <tonemapping_fragment>\n}\n#include <colorspace_fragment>\n}',depthWrite:true,depthTest:true,depthFunc:THREE.AlwaysDepth,toneMapped:true});
+      const copyMesh=new THREE.Mesh(copyGeo,copyMat);copyMesh.frustumCulled=false;copyScene.add(copyMesh);
+      let cacheStamp='',cacheValid=false,lastView='',viewChangedAt=0;const bufferSize=new THREE.Vector2();
+      function renderCached(dark,lightChanged,quality,cut){
+        // Normal GPUs use the ordinary full scene. Only weak renderers reuse pixels.
+        if(!quality||!cachedRenderSupported){camera.layers.enable(0);camera.layers.enable(1);renderer.render(scene,camera);return;}
+        renderer.getDrawingBufferSize(bufferSize);
+        const w=bufferSize.x,h=bufferSize.y;
+        if(cacheTarget.width!==w||cacheTarget.height!==h){cacheTarget.setSize(w,h);cacheValid=false;}
+        const stamp=[camera.position.x,camera.position.y,camera.position.z,camera.quaternion.x,camera.quaternion.y,camera.quaternion.z,camera.zoom,camera.left,camera.top].map(v=>v.toFixed(3)).join('|')+'|'+dark+'|'+cut;
+        const background=scene.background,autoClear=renderer.autoClear;
+        const now=performance.now();if(stamp!==lastView){lastView=stamp;viewChangedAt=now;cacheValid=false;}if(now-viewChangedAt<180){camera.layers.enable(0);camera.layers.enable(1);renderer.render(scene,camera);return;}
+        // Invalidate on camera, lighting and architectural shadow changes.
+        if(!cacheValid||stamp!==cacheStamp||lightChanged||renderer.shadowMap.needsUpdate){
+          camera.layers.set(1);renderer.setRenderTarget(cacheTarget);renderer.autoClear=true;renderer.render(scene,camera);renderer.setRenderTarget(null);cacheStamp=stamp;cacheValid=true;
+        }
+        renderer.autoClear=true;renderer.render(copyScene,copyCamera);
+        scene.background=null;renderer.autoClear=false;camera.layers.set(0);renderer.render(scene,camera);
+        camera.layers.enable(1);scene.background=background;renderer.autoClear=autoClear;
+      }
       const v=new THREE.Vector3(), breaks=new Map(), socialState={}, meetingState={}, loungeState={}, deskPowers=TEAM.map(()=>({})), paths=sceneData.people.map(()=>({})), lastFrame={t:0};
-      let lastShadow=-Infinity,shadowDark=null,shadowCut=null,perfAt=0,frameSum=0,frameCount=0;renderer.domElement.dataset.staticDrawsSaved=String(sceneData.staticSaved||0);
+      let lastShadow=-Infinity,shadowDark=null,shadowCut=null,perfAt=0,frameSum=0,frameCount=0,fastFrames=0,performanceMode=false,lastDoor=-9,lastLid=-9;
+      // A cheap, continuously grounded contact shadow for each moving avatar.
+      // Slow devices retain the architectural sun shadows but avoid rebuilding the
+      // entire shadow map for every moving limb.
+      const shadowCanvas=document.createElement('canvas');shadowCanvas.width=64;shadowCanvas.height=64;
+      const ctx=shadowCanvas.getContext('2d'),gradient=ctx.createRadialGradient(32,32,2,32,32,31);gradient.addColorStop(0,'rgba(26,36,35,.50)');gradient.addColorStop(.45,'rgba(26,36,35,.24)');gradient.addColorStop(1,'rgba(26,36,35,0)');ctx.fillStyle=gradient;ctx.fillRect(0,0,64,64);
+      const contactTex=new THREE.CanvasTexture(shadowCanvas),contactGeo=new THREE.PlaneGeometry(1.25,1.05),contactMat=new THREE.MeshBasicMaterial({map:contactTex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
+      const movingActors=[...sceneData.people.map(p=>p.g),sceneData.visitor.g];
+      const casterMeshes=movingActors.flatMap(g=>{const a=[];g.traverse(o=>{if(o.isMesh&&o.castShadow)a.push(o)});return a;});
+      const contactShadows=movingActors.map(g=>{const m=new THREE.Mesh(contactGeo,contactMat);m.rotation.x=-Math.PI/2;m.position.y=.169;m.visible=false;sceneData.room.add(m);return m;});
+      function setPerformanceMode(value){if(performanceMode===value)return;performanceMode=value;for(const m of casterMeshes)m.castShadow=!value;renderer.shadowMap.needsUpdate=true;lastShadow=-Infinity;renderer.domElement.dataset.quality=value?'performance':'quality';}
+      renderer.domElement.dataset.quality='quality';renderer.domElement.dataset.staticDrawsSaved=String(sceneData.staticSaved||0);
       const colorDay=new THREE.Color(0xe2c8a6),colorNight=new THREE.Color(0x162831),sunDay=new THREE.Color(0xffc783),sunNight=new THREE.Color(0x8aa8cc),ambDay=new THREE.Color(0xffd6a1),ambNight=new THREE.Color(0x7595b4);
       const footScratch=new THREE.Vector3(),destination=new THREE.Vector3(),elbowScratch=new THREE.Vector3(),segmentScratch=new THREE.Vector3(),axisY=new THREE.Vector3(0,1,0),inverseBody=new THREE.Matrix4();let clockSecond=-1,boardMinute=-1,boardAgents=null,boardConnection='',boardStamp='';
       const putLabel=(label,point)=>{const transform=`translate3d(${((point.x*.5+.5)*hostW).toFixed(1)}px,${((-point.y*.5+.5)*hostH).toFixed(1)}px,0) translate(-50%,-50%)`;if(label.style.transform!==transform)label.style.transform=transform;const visible=point.z<1&&Math.abs(point.x)<1.1&&Math.abs(point.y)<1.1?'visible':'hidden';if(label.style.visibility!==visible)label.style.visibility=visible;};
       const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
       function draw(ms){
-        if(disposed)return;frame=requestAnimationFrame(draw);const t=ms*.001;const elapsed=lastFrame.t?Math.max(0,t-lastFrame.t):.016;const dt=Math.min(.06,elapsed),visitorDt=Math.min(.20,elapsed);lastFrame.t=t;
+        if(disposed)return;frame=requestAnimationFrame(draw);if(document.hidden){lastFrame.t=0;return;}const t=ms*.001;const elapsed=lastFrame.t?Math.max(0,t-lastFrame.t):.016;const dt=Math.min(.06,elapsed),visitorDt=Math.min(.20,elapsed);lastFrame.t=t;
         const {agents,connection,selected,dark,meeting,visitorMode,visitorCommand,visitorHeld}=latest.current;
         const live=connection==='live';
         const dayTint=dark?colorNight:colorDay;
@@ -667,7 +794,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
           p.ring.material.opacity=napping?0:selected===p.team.agent_id ? .90 : working ? .45 : 0;
           const monitorOn=deskMonitorPower(deskPowers[i],i,status,atDesk);
           p.desk.monitorLight.intensity=dark&&monitorOn?(isBusy(status)?4.7:isAvailable(status)?2.5:0):0;
-          p.desk.displays.forEach(display=>{const fps=display.mode==='youtube'?4:2,animated=isBusy(status)||isAvailable(status);const step=reduced.matches||!animated?0:Math.floor(t*fps);const stamp=monitorOn?status+':'+step:'off';if(stamp!==display.last){if(!monitorOn)drawPoweredOff(display.canvas);else if(display.mode==="game")drawGameScreen(display.canvas,["Rally","Puzzle duel","Star arcade","Table tennis"][Math.floor(t/18)%4],step/fps,true);else if(display.mode==="portrait")drawPortraitScreen(display.canvas,status,step/fps);else drawScreen(display.canvas,i,display.j,status,step/fps);display.texture.needsUpdate=true;display.last=stamp;}});
+          p.desk.displays.forEach(display=>{const fps=performanceMode?(display.mode==='youtube'?3:1.5):(display.mode==='youtube'?4:2),animated=isBusy(status)||isAvailable(status);const step=reduced.matches||!animated?0:Math.floor(t*fps+(i*1.618+display.j*.381)%1);const stamp=monitorOn?status+':'+step:'off';if(stamp!==display.last){if(!monitorOn)drawPoweredOff(display.canvas);else if(display.mode==="game")drawGameScreen(display.canvas,["Rally","Puzzle duel","Star arcade","Table tennis"][Math.floor(t/18)%4],step/fps,true);else if(display.mode==="portrait")drawPortraitScreen(display.canvas,status,step/fps);else drawScreen(display.canvas,i,display.j,status,step/fps);display.texture.needsUpdate=true;display.last=stamp;}});
           const label=tags.current[p.team.agent_id];
           if(label){const speech=label.querySelector('.scene-speech');const line=interacting?(phase.social?phase.line:(phase.elapsed%11<5?act.line:"")):"";if(speech){if(speech.textContent!==(line||""))speech.textContent=line||"";if(speech.hidden!==!line)speech.hidden=!line;}p.g.updateWorldMatrix(true,false);v.set(0,napping?.83:2.62+p.body.position.y,napping?.6:0).applyMatrix4(p.g.matrixWorld).project(camera);putLabel(label,v);}
         }
@@ -679,15 +806,19 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         sceneData.trashLid.rotation.x=THREE.MathUtils.lerp(sceneData.trashLid.rotation.x,(manualTrash||autoTrash)?-1.22:0,blend);
         sceneData.fridgeDoor.rotation.y=THREE.MathUtils.lerp(sceneData.fridgeDoor.rotation.y,(manualFridge||autoFridge)?1.33:0,blend);
         // Shadows need not be recalculated sixty times per second.
-        const cut=(camera.position.z>=-1?'b':'s')+(camera.position.x>=-1?'l':'e');if(t-lastShadow>=.10||shadowDark!==dark||shadowCut!==cut){renderer.shadowMap.needsUpdate=true;lastShadow=t;shadowDark=dark;shadowCut=cut;}
-        for(const {light} of sceneData.lights)light.visible=dark&&light.intensity>.01;
-        sceneData.tvLight.visible=sceneData.tvLight.intensity>.01;
-        renderer.render(scene,camera);
-        if(elapsed>0&&elapsed<.7){frameSum+=elapsed;frameCount++;}if(t-perfAt>2&&frameCount>5){const ms=1000*frameSum/frameCount;renderer.domElement.dataset.frameMs=ms.toFixed(1);renderer.domElement.dataset.renderCalls=String(renderer.info.render.calls);if(ms>35&&renderDpr>.78){renderDpr=Math.max(.78,renderDpr*.85);renderer.setPixelRatio(renderDpr);}else if(ms<22&&renderDpr<maxDpr){renderDpr=Math.min(maxDpr,renderDpr*1.08);renderer.setPixelRatio(renderDpr);}perfAt=t;frameSum=0;frameCount=0;}
+        const cut=(camera.position.z>=-1?'b':'s')+(camera.position.x>=-1?'l':'e');
+        const door=sceneData.fridgeDoor.rotation.y,lid=sceneData.trashLid.rotation.x;
+        const fixtureChanged=Math.abs(door-lastDoor)>.30||Math.abs(lid-lastLid)>.30;
+        if((!performanceMode&&t-lastShadow>=.18)||(performanceMode&&fixtureChanged&&t-lastShadow>=.5)||shadowDark!==dark||shadowCut!==cut){renderer.shadowMap.needsUpdate=true;lastShadow=t;shadowDark=dark;shadowCut=cut;lastDoor=door;lastLid=lid;}
+        contactShadows.forEach((m,i)=>{const g=movingActors[i];m.visible=performanceMode&&g.visible;m.position.x=g.position.x;m.position.z=g.position.z;});
+        for(const {light} of sceneData.lights)light.visible=false;
+        const lightChanged=lightField.update(dark,t);
+        renderCached(dark,lightChanged,performanceMode,cut);
+        if(elapsed>0&&elapsed<4){frameSum+=elapsed;frameCount++;}if(t-perfAt>2&&frameCount>2){const ms=1000*frameSum/frameCount;renderer.domElement.dataset.frameMs=ms.toFixed(1);renderer.domElement.dataset.renderCalls=String(renderer.info.render.calls);renderer.domElement.dataset.triangles=String(renderer.info.render.triangles);renderer.domElement.dataset.renderDpr=renderDpr.toFixed(2);if(ms>60){setPerformanceMode(true);fastFrames=0;if(renderDpr>.52){renderDpr=Math.max(.52,renderDpr*.90);renderer.setPixelRatio(renderDpr);}}else if(ms<32){fastFrames++;if(renderDpr<maxDpr&&fastFrames>=6){renderDpr=Math.min(maxDpr,renderDpr*1.08);renderer.setPixelRatio(renderDpr);fastFrames=0;}else if(renderDpr>=maxDpr&&fastFrames>=5&&!performanceMode){fastFrames=0;}}else fastFrames=0;perfAt=t;frameSum=0;frameCount=0;}
 
       }
       frame=requestAnimationFrame(draw);
-      return ()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();renderer.domElement.removeEventListener('webglcontextlost',onContextLost);renderer.domElement.removeEventListener('pointerdown',onDown);renderer.domElement.removeEventListener('pointerup',onUp);controls.dispose();scene.traverse(o=>{if(o.isMesh){o.geometry?.dispose();if(o.material?.map&&o.material.map!==sceneData?.cityPortal?.texture)o.material.map.dispose();o.material?.dispose();}});sceneData?.cityPortal?.dispose();renderer.dispose();renderer.domElement.remove();world.current=null;};
+      return ()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();renderer.domElement.removeEventListener('webglcontextlost',onContextLost);renderer.domElement.removeEventListener('pointerdown',onDown);renderer.domElement.removeEventListener('pointerup',onUp);controls.dispose();scene.traverse(o=>{if(o.isMesh){o.geometry?.dispose();if(o.material?.map&&o.material.map!==sceneData?.cityPortal?.texture)o.material.map.dispose();o.material?.dispose();}});sceneData?.cityPortal?.dispose();lightField.dispose();cacheTarget.dispose();copyGeo.dispose();copyMat.dispose();renderer.dispose();renderer.domElement.remove();world.current=null;};
     }catch(e){console.error('Office renderer:',e);setFailed(true);renderer?.dispose();renderer?.domElement.remove();return ()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();controls?.dispose();};}
   },[]);
   useEffect(()=>{
