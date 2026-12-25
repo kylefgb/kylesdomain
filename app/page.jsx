@@ -5,6 +5,21 @@ import {useOffice} from '../components/useOffice';
 import {STATUS,isBusy} from '../components/team';
 const OfficeScene=dynamic(()=>import('../components/OfficeScene'),{ssr:false,loading:()=> <div className="scene-loading"><span>✦</span> Opening the office…</div>});
 const fmtStamp=d=>d&&Number.isFinite(Date.parse(d))?new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:true}).format(new Date(d)):'Not reported';
+function OfficeMusic(){
+ const player=useRef(null),enabled=useRef(true),[mode,setMode]=useState('ready');
+ useEffect(()=>{let disposed=false;const audio=new Audio(new URL('office-jazz.mp3',window.location.href).href);audio.loop=true;audio.volume=.38;audio.preload='auto';player.current=audio;
+ try{enabled.current=localStorage.getItem('office-jazz-muted')!=='yes';}catch{}if(!enabled.current)setMode('muted');
+ const start=()=>{if(!enabled.current||disposed||document.hidden)return;audio.play().then(()=>{if(!disposed&&enabled.current)setMode('playing')}).catch(()=>{if(!disposed&&enabled.current)setMode('ready')})};
+ const unlock=e=>{if(e.target?.closest?.('.office-music')||!audio.paused)return;start();};
+ const visibility=()=>{if(document.hidden){audio.pause();if(enabled.current)setMode('ready')}else start();};
+ window.addEventListener('pointerdown',unlock);window.addEventListener('keydown',unlock);document.addEventListener('visibilitychange',visibility);start();
+ return()=>{disposed=true;audio.pause();audio.src='';player.current=null;window.removeEventListener('pointerdown',unlock);window.removeEventListener('keydown',unlock);document.removeEventListener('visibilitychange',visibility)}},[]);
+ const toggle=()=>{const audio=player.current;if(!audio)return;
+ if(mode==='playing'){enabled.current=false;audio.pause();setMode('muted');try{localStorage.setItem('office-jazz-muted','yes')}catch{}}
+ else{enabled.current=true;try{localStorage.removeItem('office-jazz-muted')}catch{}audio.play().then(()=>setMode('playing')).catch(()=>setMode('ready'));}
+ };
+ return <button className="office-music" onClick={toggle} aria-label={mode==='playing'?'Mute jazz music':'Play jazz music'} aria-pressed={mode==='playing'} title={mode==='playing'?'Original calm jazz · mute':'Original calm jazz · play'}>{mode==='playing'?'♫ Jazz on':mode==='muted'?'♪ Jazz muted':'♪ Play jazz'}</button>;
+}
 export default function Page(){
  const {agents,connection,lastSync,error}=useOffice();
  const [selected,setSelected]=useState(null),[lighting,setLighting]=useState('auto'),[command,setCommand]=useState({kind:'reset',id:0}),[menu,setMenu]=useState(false),[meeting,setMeeting]=useState(null),[now,setNow]=useState(()=>new Date());
@@ -22,6 +37,7 @@ export default function Page(){
  const choose=id=>{setSelected(id);setMenu(true)};
  const fullscreen=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}};
  return <main className={'immersive-office '+(dark?'night':'day')} suppressHydrationWarning>
+   <OfficeMusic/>
    <section className="scene-wrap immersive-scene" aria-label="Kyle’s Domain AI office">
      <OfficeScene agents={agents} connection={connection} selected={selected} onSelect={choose} dark={dark} command={command} meeting={meeting} visitorMode={visitorMode} visitorCommand={visitorCommand} visitorHeld={visitorHeld}/>
      {!hasLive&&<div className="scene-notice"><span className="signal"/> {stateLabels[connection]} {error&&<span>{error}</span>} <span>Live status may be unavailable.</span></div>}

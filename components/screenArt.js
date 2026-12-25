@@ -81,3 +81,53 @@ export function portraitArtwork(status,time){
  return {items,label:live?'Portrait task notes':'Portrait reading list'};
 }
 export function drawPortraitScreen(canvas,status,time){const ctx=canvas.getContext('2d'),{items}=portraitArtwork(status,time);for(const o of items){ctx.fillStyle=o.fill;if(o.type==='rect')ctx.fillRect(o.x,o.y,o.w,o.h);else{ctx.font='bold '+o.size+'px sans-serif';ctx.fillText(o.text,o.x,o.y);}}}
+
+// Original panoramic city artwork, with architectural façades and depth.
+// Shared SVG texture: consistent view in both the 3D office and SVG fallback.
+const cityCache=new Map();
+export function cityWindowData(night=false){
+ const key=night?'night':'day';if(cityCache.has(key))return cityCache.get(key);
+ const W=1500,H=310,defs=`<linearGradient id="sky" x2="0" y2="1"><stop stop-color="${night?'#101e36':'#75b6ce'}"/><stop offset=".66" stop-color="${night?'#344c67':'#b8d6dc'}"/><stop offset="1" stop-color="${night?'#715d72':'#f1d7b2'}"/></linearGradient><linearGradient id="glass" x2="1" y2="1"><stop stop-color="${night?'#263d56':'#a6c6d1'}"/><stop offset=".54" stop-color="${night?'#24364c':'#648da5'}"/><stop offset="1" stop-color="${night?'#13263a':'#466b83'}"/></linearGradient><linearGradient id="haze" x2="0" y2="1"><stop offset=".55" stop-color="${night?'#544f6a':'#ecd9c6'}" stop-opacity="0"/><stop offset="1" stop-color="${night?'#544f6a':'#ecd9c6'}" stop-opacity=".26"/></linearGradient>`;
+ const parts=[`<rect width="${W}" height="${H}" fill="url(#sky)"/>`];
+ const rng=n=>{const f=Math.sin(n*127.1+78.233)*43758.5453;return f-Math.floor(f);};
+ if(night){parts.push('<circle cx="1250" cy="49" r="16" fill="#f6ebcf" opacity=".88"/>');for(let j=0;j<55;j++)parts.push(`<circle cx="${Math.round(rng(j+52)*W)}" cy="${Math.round(rng(j+673)*125)}" r="${(rng(j+41)*.8+.15).toFixed(1)}" fill="#fff6df" opacity=".52"/>`);}
+ else{parts.push('<circle cx="1287" cy="53" r="53" fill="#ffe4b7" opacity=".35"/>');for(let j=0;j<7;j++){let x=j*218+rng(j+80)*90;parts.push(`<path d="M${x} ${56+j%3*23} q34 -8 80 1 t110 0" fill="none" stroke="#f5f3e8" stroke-width="4" stroke-linecap="round" opacity=".36"/>`);}}
+ // Distant towers soften into the horizon, with aerial perspective.
+ for(let j=0;j<40;j++){const x=j*40-20,w=28+Math.round(rng(j+22)*22),h=34+Math.round(rng(j+44)*85),y=310-h;const col=night?['#405064','#48566b','#506173'][j%3]:['#a0b4bb','#b1bfc3','#96adb6'][j%3];parts.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${col}" opacity=".87"/><rect x="${x+4}" y="${y-4}" width="${w-8}" height="5" fill="${col}"/>`);if(j%5===0)parts.push(`<path d="M${x+w/2} ${y}v-13" stroke="${col}" stroke-width="1.4"/>`);}
+ const palettes=night?[['#394858','#26394c','#637182'],['#515365','#343b4c','#727185'],['#283f57','#182d40','#56758a'],['#5b5158','#34333d','#7c6a66']]:[['#d1c4ad','#a99d8e','#f0e2c9'],['#bec6c6','#909fa5','#e2e7df'],['#88a8b8','#5c7e93','#c8dce1'],['#b9947e','#8e756c','#dfc4ac']];
+ const buildings=[[-30,94,138,0],[68,100,190,2],[169,90,116,3],[256,122,219,1],[377,79,139,0],[455,112,245,2],[562,88,167,1],[650,102,189,3],[752,113,143,0],[862,100,225,2],[958,91,158,1],[1053,110,201,0],[1160,100,133,3],[1254,116,230,2],[1370,97,169,1],[1454,90,118,0]];
+ for(let i=0;i<buildings.length;i++){
+   let [x,w,h,k]=buildings[i],y=H-h,side=Math.max(8,Math.round(w*.13)),[front,dark,light]=palettes[k],roofY=y-7;
+   parts.push(`<path d="M${x} ${y} l${side} -7 h${w} l-${side} 7z" fill="${light}"/><path d="M${x+w} ${y} l${side} -7 V${H} h-${side}z" fill="${dark}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${k===2?'url(#glass)':front}"/>`);
+   if(k===2){ // Contemporary glass towers, reflective bands and mechanical crown.
+     for(let v=1;v<6;v++)parts.push(`<path d="M${x+v*w/6} ${y+9}V${H}" stroke="${dark}" stroke-width="1.2"/>`);
+     parts.push(`<rect x="${x+4}" y="${y-13}" width="${w-8}" height="12" fill="${dark}"/><path d="M${x+10} ${y-13}h${w-20}" stroke="${light}" stroke-width="2"/>`);
+     if(i%3===1)parts.push(`<path d="M${x+w*.5} ${y-13}v-19" stroke="${dark}" stroke-width="2"/><circle cx="${x+w*.5}" cy="${y-32}" r="2" fill="${night?'#ed9987':light}"/>`);
+   }else{
+     parts.push(`<rect x="${x-2}" y="${y+2}" width="${w+3}" height="5" fill="${light}"/><rect x="${x+8}" y="${y-9}" width="${w*.32}" height="9" fill="${dark}"/>`);
+     for(let floor=y+24;floor<H;floor+=24)parts.push(`<path d="M${x+2} ${floor}h${w-4}" stroke="${light}" opacity=".60" stroke-width="2"/>`);
+     if(k===0&&i%2===1)parts.push(`<rect x="${x+w*.28}" y="${y-15}" width="${w*.4}" height="9" fill="${front}"/>`);
+   }
+   const cols=k===2?6:k===3?4:5,stepX=w/cols,stepY=k===2?16:24,winW=Math.min(stepX-5,k===2?stepX-3:11),winH=k===2?11:15;
+   for(let row=0;y+11+row*stepY+winH<H;row++)for(let c=0;c<cols;c++){
+      const xx=x+c*stepX+(stepX-winW)/2,yy=y+11+row*stepY,lit=night&&rng(i*1000+row*19+c)>.68,window=night?(lit?['#f4d19a','#eac17d','#d4b994'][(row+c)%3]:'#273849'):(k===2?['#bad9df','#668ea4','#91b7c6'][(row+c+i)%3]:'#5d7b87');
+      parts.push(`<rect x="${xx.toFixed(1)}" y="${yy}" width="${winW.toFixed(1)}" height="${winH}" rx=".6" fill="${window}"/><path d="M${(xx+winW/2).toFixed(1)} ${yy}v${winH}" stroke="${dark}" stroke-width=".55" opacity=".6"/>`);
+   }
+   if(k!==2&&i%4===0)for(let f=0;f<3;f++){let yy=y+16+f*46;if(yy<H-10)parts.push(`<rect x="${x+w*.15}" y="${yy+17}" width="${w*.7}" height="3" fill="${dark}"/><path d="M${x+w*.15} ${yy+12}h${w*.7}v5" stroke="${light}" fill="none" stroke-width=".8"/>`);}
+ }
+ parts.push('<rect width="1500" height="310" fill="url(#haze)"/>');
+ const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>${defs}</defs>${parts.join('')}</svg>`;
+ const uri='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);cityCache.set(key,uri);return uri;
+}
+
+export function poweredOffArtwork(w=SCREEN_W,h=SCREEN_H){return {label:'Powered off',items:[{type:'rect',x:0,y:0,w,h,fill:'#131d20'},{type:'rect',x:0,y:0,w,h:Math.max(2,h*.035),fill:'#1c292c'}]};}
+export function televisionArtwork(power,time,gameKind=null,gameElapsed=0){
+ if(!power)return poweredOffArtwork();if(gameKind)return gameArtwork(gameKind,gameElapsed,true);
+ const items=[],r=(x,y,w,h,fill)=>items.push({type:'rect',x,y,w,h,fill}),p=(points,fill)=>items.push({type:'polygon',points,fill}),t=(x,y,text,fill='#f8f1d9',size=7)=>items.push({type:'text',x,y,text,fill,size});
+ r(0,0,160,100,'#b9d5dd');r(0,60,160,40,'#589496');p([[0,70],[33,30],[58,67],[82,36],[125,74]],'#779982');p([[36,74],[99,20],[160,69],[160,89]],'#4b7b72');p([[88,32],[99,20],[112,32],[99,29]],'#e5e3d0');
+ const cloud=(time*3)%180-20;r(cloud,13,26,4,'#eaf0dc');r(cloud+5,9,16,5,'#eaf0dc');for(let i=0;i<5;i++)r((i*36+time*4)%160,77+i%4*5,15,1,'#b7d9c9');
+ r(0,89,160,11,'#294b46');t(5,97,'ISLAND VIEWS  •  LIVE','#eaf2db',6);return {items,label:'TV on'};
+}
+function paintLocalScreen(canvas,art){const ctx=canvas.getContext('2d');for(const v of art.items){ctx.fillStyle=v.fill;if(v.type==='rect')ctx.fillRect(v.x,v.y,v.w,v.h);else if(v.type==='text'){ctx.font='bold '+v.size+'px sans-serif';ctx.fillText(v.text,v.x,v.y);}else{ctx.beginPath();v.points.forEach(([x,y],n)=>n?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();}}}
+export function drawPoweredOff(canvas){paintLocalScreen(canvas,poweredOffArtwork(canvas.width,canvas.height));}
+export function drawTelevision(canvas,power,time,gameKind=null,gameElapsed=0){paintLocalScreen(canvas,televisionArtwork(power,time,gameKind,gameElapsed));}

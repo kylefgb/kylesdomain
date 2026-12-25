@@ -134,19 +134,20 @@ export const DESK_STYLES=[
 ];
 // Jonatan occupies the central workstation; Mira takes the former manager row and Nova takes Mira's row.
 // Offset the left desks to widen the entrance and provide a clear route through the glass doorway.
-export const DESK_POSITIONS=[[4.45,.05],[8.70,4.65],[.20,-4.9],[8.70,-4.9],[4.45,-4.9],[8.70,.05]];
+export const DESK_POSITIONS=[[4.45,.70],[8.70,4.65],[.20,-4.9],[8.70,-4.9],[4.45,-4.9],[8.70,.05]];
 export const NAP_SPOT=[-1.55,5.3];
 export const isSofaSeat=p=>[BREAK_SPOTS[0],...GAME_SEATS].some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<.12);
 export const monitorYaw=(i,dx)=>i===0?Math.atan2(-dx,1.94):0;
-export const BREAK_SPOTS=[[1.45,6.95],[-8.7,-1.5],[-8.8,3.15],[-7.1,-5.63],[4.45,4.90],[-1.3,-2.1]];
+export const BREAK_SPOTS=[[1.45,6.95],[-8.7,-1.5],[-8.8,3.15],[-7.1,-5.63],[4.45,4.90],[9.10,-6.70]];
 export const KITCHEN_SPOTS=[[-8.65,.32],[-8.65,1.50]];
 export function breakActivity(i,phase){
   if(i===4&&phase.nap)return {kind:"nap",position:NAP_SPOT,rotation:0,line:""};
   const cycle=phase.cycle||0;
   if(cycle>0&&(i+cycle)%5===0)return {kind:'trash',position:TRASH_SPOT,rotation:Math.PI/2,line:'Tidying up.'};
   if((i===2&&cycle%2===0)||(cycle>0&&(i+cycle)%3===0))return cycle%2===0?{kind:'fridge',position:[-8.77,5.14],rotation:Math.PI/2,line:'Let’s get a snack!'}:{kind:'snack',position:KITCHEN_SPOTS[i%2],rotation:Math.PI/2,line:'Snack time!'};
+  if(i===0)return {kind:'books',position:[-7.1,-5.63],rotation:0,line:'A little reading break.'};
   const kinds=['lounge','coffee','water','books','books','plant'],lines=['A little rest.','Coffee time!','Staying hydrated.','A good read.','Quick reading break.','Time to water the plant!'];
-  return {kind:kinds[i],position:BREAK_SPOTS[i],rotation:[0,Math.PI/2,Math.PI/2,0,-Math.PI/2,0][i],line:lines[i]};
+  return {kind:kinds[i],position:BREAK_SPOTS[i],rotation:[0,Math.PI/2,Math.PI/2,0,-Math.PI/2,-Math.PI/2][i],line:lines[i]};
 }
 export const HOME_SEATS=DESK_POSITIONS.map(([x,z])=>[x,z+1.55]);
 const rect=(x,z,w,d)=>[x-w/2,z-d/2,x+w/2,z+d/2];
@@ -159,7 +160,7 @@ const furnishing=[
   ...MEETING_CHAIRS.map(([x,z])=>rect(x,z,.87,.92)),
   rect(1.45,4.65,1.9,1.9),rect(-.8,6.1,1.1,1.1),
   rect(3.75,6.75,.86,.86),rect(4.25,7.25,.7,.7),
-  ...[[-10,-6.9],[10.2,-6.7],[-1.3,-3.2],[-10,6.75]].map(([x,z])=>rect(x,z,.9,.9))
+  ...[[-10,-6.9],[10.2,-6.7],[-10,6.75]].map(([x,z])=>rect(x,z,.9,.9))
 ];
 const chairs=HOME_SEATS.map(([x,z])=>rect(x,z,1.02,.90));
 export function clearFloor(x,z,i,space=.31){
@@ -276,7 +277,6 @@ export const VISITOR_FIXTURES={
  water:{label:'Drinking water',center:[-10.12,3.12],spots:[[-8.8,3.15],[-8.8,2.7]],duration:4},
  books:{label:'Reading a book',center:[-7.1,-7.15],spots:[[-7.1,-5.63],[-6.4,-5.6]],duration:7},
  plant0:{label:'Watering the plant',center:[-10,-6.9],spots:[[-9.1,-6.2],[-9.1,-6.9]],duration:5},
- plant1:{label:'Watering the plant',center:[-1.3,-3.2],spots:[[-1.3,-2.1],[-2.1,-2.65]],duration:5},
  plant2:{label:'Watering the plant',center:[-10,6.75],spots:[[-9,6.4],[-9,6.8]],duration:5},
  plant3:{label:'Watering the plant',center:[10.18,-6.7],spots:[[9.1,-6.7]],duration:5},
  tv:{label:'Watching TV',center:TV_POSITION,spots:[[2.90,3.9],[-.20,3.8]],duration:8}
@@ -290,25 +290,92 @@ export function moveVisitorDirect(nav,vector,dt,peers=[]){
  }
  const d=Math.hypot(nav.position[0]-origin[0],nav.position[1]-origin[1]);nav.distance=(nav.distance||0)+d;if(d>.00001)nav.heading=Math.atan2(-(nav.position[0]-origin[0]),-(nav.position[1]-origin[1]));return {position:nav.position,moving:d>.00001,arrived:false,seated:false,gait:nav.distance/1.18*2*Math.PI,heading:nav.heading||0};
 }
-export function visitorTick(state,enabled,command,t,dt,positions,sleeping,delta,held=[]){
- if(!enabled){state.active=false;state.request=null;state.pending=null;state.fixture=null;state.action=null;return null;}
+export const VISITOR_SEATS={sofa:{seat:BREAK_SPOTS[0],entry:sofaEntry,face:0,label:'Sitting on the sofa',sofa:true},...Object.fromEntries(MEETING_CHAIRS.map((seat,i)=>['chair'+i,{seat,entry:[seat[0],seat[1]+(i<3?-.90:.90)],face:i<3?Math.PI:0,label:'Sitting in the meeting room'}]))};
+const getVisitorSeat=q=>Object.values(VISITOR_SEATS).find(v=>at(q,v.seat)||(!clearFloor(...q,visitorIndex)&&inSeatLane(q,v.seat,v.entry)));
+const seatIsFree=(seat,peers,reserved=[])=>peers.every(q=>!q||Math.hypot(q[0]-seat.seat[0],q[1]-seat.seat[1])>=.78)&&!reserved.some(q=>q&&Math.hypot(q[0]-seat.seat[0],q[1]-seat.seat[1])<.30);
+export function visitorTick(state,enabled,command,t,dt,positions,sleeping,delta,held=[],options={}){
+ if(!enabled){state.active=false;state.request=null;state.pending=null;state.fixture=null;state.action=null;state.seat=null;state.exitSeat=null;state.queued=null;return null;}
  const peers=navigationPeers(positions,visitorIndex,sleeping);
- if(!state.active){const spawn=[VISITOR_SPAWN,[-9.1,-5.65],[-9.6,-4.7],[-8.5,-5.1],[-8.2,-4.1]].find(q=>visitorSafe(q,peers));if(!spawn)return null;Object.assign(state,{active:true,nav:{position:[...spawn]},goal:spawn,pending:null,fixture:null,action:null,waveUntil:0,lastId:command?.id,manual:false});}
+ if(!state.active){const spawn=[VISITOR_SPAWN,[-9.1,-5.65],[-9.6,-4.7],[-8.5,-5.1],[-8.2,-4.1]].find(q=>visitorSafe(q,peers));if(!spawn)return null;Object.assign(state,{active:true,nav:{position:[...spawn]},goal:spawn,pending:null,fixture:null,action:null,waveUntil:0,lastId:command?.id,manual:false,seat:null,exitSeat:null,queued:null});}
  let request=state.request;state.request=null;
  if(command?.id&&command.id!==state.lastId){state.lastId=command.id;request=command;}
  const from=state.nav.position;
  const vector=[0,0];for(const k of new Set(held)){const d=delta(k);if(d){vector[0]+=d[0];vector[1]+=d[1];}}
+
+ const activeSeat=state.seat?VISITOR_SEATS[state.seat]:null,manualInput=Math.hypot(...vector)>.001,reserved=options.reserved||[];
+ const yieldSeat=!!activeSeat&&((options.meeting&&!activeSeat.sofa)||!seatIsFree(activeSeat,peers,reserved));
+ if(activeSeat&&(request||manualInput||yieldSeat)){
+  if(request)state.queued=request;
+  const lane=getVisitorSeat(from);
+  state.seat=null;state.action=null;state.pending=null;state.waveUntil=0;state.fixture=null;
+  if(yieldSeat){state.queued=null;state.yielding=true;}
+  if(lane){state.exitSeat=lane;state.standAt=t;state.nav.target=null;state.nav.path=[];state.goal=lane.entry;}
+  else if(yieldSeat){const safe=visitorGoal(from,[-9.1,-5.45],peers);if(safe){state.goal=safe;state.nav.target=null;}state.yielding=false;}
+ }
+ if(state.exitSeat){if(request&&!state.yielding)state.queued=request;
+  const ex=state.exitSeat,stand=Math.max(0,1-(t-state.standAt)/.22);
+  if(stand>0){return {position:from,moving:false,arrived:false,seated:true,seatAmount:stand,sofaSeat:!!ex.sofa,gait:(state.nav.distance||0)/1.18*2*Math.PI,heading:ex.face,face:ex.face,wave:false,action:null};}
+  const nav=navigate(state.nav,visitorIndex,ex.entry,dt,peers);
+  if(nav.arrived){state.exitSeat=null;if(state.yielding){const safe=visitorGoal(nav.position,[-9.1,-5.45],peers);if(safe)state.goal=safe;state.yielding=false;}}
+  return {...nav,seated:false,seatAmount:0,wave:false,face:nav.heading,action:null};
+ }
+ if(state.queued){request=state.queued;state.queued=null;}
  if(Math.hypot(...vector)>.001){state.pending=null;state.fixture=null;state.action=null;state.waveUntil=0;state.manual=true;state.nav.target=null;state.nav.path=[];const nav=moveVisitorDirect(state.nav,vector,dt,peers);state.goal=[...nav.position];return {...nav,wave:false,face:nav.heading,action:null};}
  if(state.manual){state.manual=false;state.goal=[...from];if(visitorInDoor(from)){const q=[PARTITION_X+(from[0]<PARTITION_X?-1:1)*1.02,from[1]];const goal=visitorGoal(from,q,peers,.7);if(goal)state.goal=goal;}}
  if(request){state.pending=null;state.fixture=null;state.action=null;state.waveUntil=0;
-  if(request.kind==='fixture'&&VISITOR_FIXTURES[request.fixture]){const f=VISITOR_FIXTURES[request.fixture];const target=f.spots.find(q=>visitorSafe(q,peers)&&walkPath(from,q,visitorIndex,peers).length);if(target){state.goal=target;state.fixture=request.fixture;state.requestAt=t;state.travelElapsed=0;}}
-  else if(request.kind==='greet'&&positions[request.index]){const q=positions[request.index];if(!(request.index===4&&sleeping)){state.pending=request.index;if(Math.hypot(q[0]-from[0],q[1]-from[1])<=1.85)state.goal=from;else{const target=visitorGoal(from,q,peers);if(target)state.goal=target;}}}
+  if(request.kind==='seat'||request.kind==='fixture'&&VISITOR_SEATS[request.fixture]){const id=request.seat||request.fixture,seat=VISITOR_SEATS[id];if(seat&&(!options.meeting||seat.sofa)&&seatIsFree(seat,peers,reserved)&&walkPath(from,seat.seat,visitorIndex,peers).length){state.seat=id;state.goal=seat.seat;state.nav.target=null;state.sitAt=null;}}
+  else if(request.kind==='fixture'&&VISITOR_FIXTURES[request.fixture]){const f=VISITOR_FIXTURES[request.fixture];const target=f.spots.find(q=>visitorSafe(q,peers)&&walkPath(from,q,visitorIndex,peers).length);if(target){state.goal=target;state.fixture=request.fixture;state.requestAt=t;state.travelElapsed=0;}}
+  else if(request.kind==='greet'&&positions[request.index]){const q=positions[request.index];if(!(request.index===4&&sleeping)){state.pending=request.index;state.greetAt=t;state.greetReplan=t+.5;if(Math.hypot(q[0]-from[0],q[1]-from[1])<=1.85)state.goal=from;else{const target=visitorGoal(from,q,peers);if(target)state.goal=target;}}}
   else if(request.kind==='point'){const target=visitorGoal(from,request.point,peers);if(target)state.goal=target;}
   else if(['up','down','left','right'].includes(request.kind)){const d=delta(request.kind);const q=[from[0]+d[0]*.75,from[1]+d[1]*.75];const target=visitorGoal(from,q,peers,.45);if(target)state.goal=target;}
  }
- if(state.pending!=null){const q=positions[state.pending];if(state.pending===4&&sleeping)state.pending=null;else if(q&&Math.hypot(q[0]-from[0],q[1]-from[1])<=1.85){state.waveUntil=t+2;state.waveName=TEAM[state.pending].display_name;state.face=Math.atan2(-(q[0]-from[0]),-(q[1]-from[1]));state.goal=[...from];state.pending=null;}}
+ if(state.pending!=null){const q=positions[state.pending];if((state.pending===4&&sleeping)||t-(state.greetAt||t)>24)state.pending=null;else if(q&&Math.hypot(q[0]-from[0],q[1]-from[1])<=1.85){state.waveUntil=t+2.8;state.waveStart=t;state.waveName=TEAM[state.pending].display_name;state.face=Math.atan2(-(q[0]-from[0]),-(q[1]-from[1]));state.goal=[...from];state.pending=null;}else if(q&&t>=(state.greetReplan||0)){const goal=visitorGoal(from,q,peers);if(goal)state.goal=goal;state.greetReplan=t+.75;}}
  const nav=navigate(state.nav,visitorIndex,state.goal,dt,peers);
+ if(state.seat&&nav.arrived){const seat=VISITOR_SEATS[state.seat];state.sitAt??=t;const amount=Math.min(1,(t-state.sitAt)/.28);return {...nav,seated:true,seatAmount:amount,sofaSeat:!!seat.sofa,face:seat.face,wave:false,action:null,actionLabel:seat.label};}
  if(state.fixture){state.travelElapsed=(state.travelElapsed||0)+dt;if(nav.arrived){const f=VISITOR_FIXTURES[state.fixture];state.action=state.fixture;state.actionStart=t;state.actionUntil=t+f.duration;state.face=Math.atan2(-(f.center[0]-nav.position[0]),-(f.center[1]-nav.position[1]));state.fixture=null;}else if(state.travelElapsed>22){state.fixture=null;state.goal=[...nav.position];}}
  if(state.action&&t>=state.actionUntil)state.action=null;
- return {...nav,wave:t<state.waveUntil,waveName:state.waveName,face:t<state.waveUntil||state.action?state.face:nav.heading,action:state.action,actionLabel:state.action?VISITOR_FIXTURES[state.action].label:null,actionTime:state.action?t-state.actionStart:0};
+ return {...nav,wave:t<state.waveUntil,waveTime:t-(state.waveStart||t),waveName:state.waveName,face:t<state.waveUntil||state.action?state.face:nav.heading,action:state.action,actionLabel:state.action?VISITOR_FIXTURES[state.action].label:null,actionTime:state.action?t-state.actionStart:0};
+}
+
+// Monitor power is a local visual detail, not a reported work state.
+export function deskMonitorPower(state,index,status,atDesk){
+ if(state.atDesk===undefined){state.atDesk=true;state.leaves=0;state.off=false;}
+ if(atDesk||status!=='idle')state.off=false;
+ else if(state.atDesk){state.leaves++;const r=Math.sin((index+1)*91.73+state.leaves*173.31)*43758.5453;state.off=r-Math.floor(r)<.62;}
+ state.atDesk=atDesk;return !state.off;
+}
+export const TV_OFF_SPOTS=[[2.9,3.9],[-.2,3.8]];
+const tvSeat=()=>BREAK_SPOTS[0];
+const loungePhase=(v,t)=>({social:true,soloTV:v.kind==='watch',tvOff:v.kind==='off',spot:v.spot,face:v.kind==='watch'?0:Math.atan2(-(TV_POSITION[0]-v.spot[0]),-(TV_POSITION[1]-v.spot[1])),hold:!v.returning,moving:!v.arrivedAt||v.returning,interacting:v.arrivedAt!=null&&!v.returning,returning:!!v.returning,elapsed:v.arrivedAt!=null?t-v.arrivedAt:t-v.start,line:v.arrivedAt!=null&&!v.returning&&t-v.arrivedAt<3?(v.kind==='watch'?'Watching TV.':'Turning off the TV.'):''});
+export function markTVActivity(state,t,gameActive,visitorWatching){
+ if(gameActive||visitorWatching){state.power=true;state.offAfter=t+20;state.lastViewer=null;}
+}
+export function loungeVisit(t,idle,positions,breaks,state,visits,options={}){
+ if(!state.initialized){state.initialized=true;state.power=false;state.next=t+12;state.offAfter=Infinity;state.round=0;state.solo=null;state.lastViewer=null;state.offCheck=0;state.watchCheck=0;}
+ const {meeting=false,gameActive=false,visitorWatching=false,visitorSeat=null,visitorPosition=null}=options;
+ const blocked=visitorSeat==='sofa'||near(visitorPosition,tvSeat())||positions.some((q,i)=>i!==state.solo?.i&&near(q,tvSeat()));
+ if(meeting){if(state.solo)breaks.set(state.solo.i,t);state.solo=null;state.next=t+15;return visits;}
+ let v=state.solo;
+ if(v){
+  const eligible=idle[v.i]&&!visits.has(v.i);
+  if(!eligible){breaks.set(v.i,t);state.solo=null;state.next=t+12;if(state.power&&v.kind==='watch')state.offAfter=t+20;return visits;}
+  if((gameActive||visitorWatching||v.kind==='watch'&&blocked)&&!v.returning){v.returning=true;v.returnAt=t;}
+  if(!v.returning&&v.arrivedAt==null&&near(positions[v.i],v.spot)){v.arrivedAt=t;if(v.kind==='watch'){state.power=true;state.lastViewer=v.i;state.offAfter=Infinity;}else{state.power=false;state.offAfter=Infinity;state.next=t+15;}}
+  if(!v.returning&&((v.arrivedAt!=null&&t-v.arrivedAt>=(v.kind==='watch'?15:2.3))||(v.arrivedAt==null&&t-v.start>24))){v.returning=true;v.returnAt=t;if(v.kind==='watch'&&state.power)state.offAfter=t+18;}
+  if(v.returning&&(near(positions[v.i],HOME_SEATS[v.i])||t-v.returnAt>25)){breaks.set(v.i,t);state.solo=null;state.next=t+14;if(v.kind==='watch'&&state.power&&!Number.isFinite(state.offAfter))state.offAfter=t+18;return visits;}
+  const merged=new Map(visits);merged.set(v.i,loungePhase(v,t));return merged;
+ }
+ if(gameActive||visitorWatching)return visits;
+ let kind=state.power&&t>=state.offAfter?'off':!state.power&&t>=state.next?'watch':null;
+ if(!kind||kind==='watch'&&blocked)return visits;
+ if(t<(state.tryAt||0))return visits;state.tryAt=t+2;
+ const ready=idle.flatMap((ok,i)=>ok&&!visits.has(i)&&near(positions[i],HOME_SEATS[i])&&(kind!=='off'||i!==state.lastViewer)?[i]:[]);
+ if(!ready.length)return visits;
+ // Chance-based checks; if no one chooses a visit, leave the TV powered.
+ const sample=Math.sin((state.round+1)*27.72+(kind==='off'?++state.offCheck:++state.watchCheck)*161.13)*43758.5453;
+ if(sample-Math.floor(sample)>(kind==='off'?.42:.68)){if(kind==='off')state.offAfter=t+9;else state.next=t+6;return visits;}
+ const peersFor=i=>positions.map((p,j)=>i===j?null:p).concat(visitorPosition?[visitorPosition]:[]);
+ const choices=ready.map((_,j)=>ready[(j+state.round)%ready.length]);
+ for(const i of choices){const spot=(kind==='watch'?[tvSeat()]:TV_OFF_SPOTS).find(q=>peersFor(i).every(p=>!p||Math.hypot(q[0]-p[0],q[1]-p[1])>=.80)&&walkPath(positions[i],q,i,peersFor(i)).length);if(!spot)continue;state.solo={i,kind,spot,start:t,arrivedAt:null,returning:false};state.round++;const merged=new Map(visits);merged.set(i,loungePhase(state.solo,t));return merged;}
+ if(kind==='off')state.offAfter=t+4;else state.next=t+3;return visits;
 }
