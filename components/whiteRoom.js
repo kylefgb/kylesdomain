@@ -15,8 +15,11 @@ export function createWhiteRoom(){
  // Four proper walls, with camera-facing cutaways. Slightly distinct whites
  // reveal the architecture without filling the room with decoration.
  const west=group(),east=group(),north=group(),south=group();
- const wall=(p,w,d,xx,zz)=>{box(p,w,4.9,d,xx,2.61,zz,0xfdfefd);box(p,w+.01,.13,d+.04,xx,.23,zz,0xe1e5e3);box(p,w+.03,.10,d+.03,xx,5.10,zz,0xffffff);};
+ const wallHeight=6.10;const wall=(p,w,d,xx,zz)=>{box(p,w,wallHeight,d,xx,.16+wallHeight/2,zz,0xfdfefd);box(p,w+.01,.13,d+.04,xx,.23,zz,0xe1e5e3);box(p,w+.03,.10,d+.03,xx,wallHeight+.21,zz,0xffffff);};
  wall(north,x*2+.23,.23,0,-z);wall(south,x*2+.23,.23,0,z);wall(east,.23,z*2, x,0);wall(west,.23,z*2,-x,0);
+ // A ceiling is only needed when viewed from inside. Keep the original open cutaway in overview.
+ const ceiling=group();box(ceiling,x*2,.18,z*2,0,6.35,0,0xf1f4f2);
+ const skylight=new THREE.Mesh(new THREE.PlaneGeometry(6.6,5.2),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}));skylight.rotation.x=Math.PI/2;skylight.position.set(0,6.249,0);ceiling.add(skylight);ceiling.visible=false;
  // An unmistakable return threshold, positioned exactly on the visitor exit.
  box(west,.11,3.48,2.17,-x+.13,1.90,doorZ,0xcad2ce);box(west,.13,3.28,1.93,-x+.20,1.80,doorZ,0xf5f7f6);
  const handle=new THREE.Mesh(new THREE.SphereGeometry(.07,10,7),material(0x9a8a6a));handle.position.set(-x+.30,1.72,doorZ+.76);west.add(handle);
@@ -41,6 +44,6 @@ export function createWhiteRoom(){
  const contact=new THREE.MeshBasicMaterial({map:shadowMap,transparent:true,depthWrite:false,toneMapped:false});
  const treeShadow=new THREE.Mesh(shadowGeo,contact);treeShadow.rotation.x=-Math.PI/2;treeShadow.scale.set(5.6,4.8,1);treeShadow.position.set(.25,.164,.1);root.add(treeShadow);
  const visitorShadow=new THREE.Mesh(shadowGeo,contact);visitorShadow.rotation.x=-Math.PI/2;visitorShadow.scale.set(1.15,.85,1);visitorShadow.position.y=.165;root.add(visitorShadow);
- const update=(camera,pos)=>{west.visible=camera.position.x>=-1;east.visible=camera.position.x<-1;north.visible=camera.position.z>=-1;south.visible=camera.position.z<-1;if(pos)visitorShadow.position.set(pos[0],.165,pos[1]);visitorShadow.visible=!!pos;};
+ const update=(camera,pos,firstPerson=false)=>{west.visible=firstPerson||camera.position.x>=-1;east.visible=firstPerson||camera.position.x<-1;north.visible=firstPerson||camera.position.z>=-1;south.visible=firstPerson||camera.position.z<-1;ceiling.visible=firstPerson;if(pos)visitorShadow.position.set(pos[0],.165,pos[1]);visitorShadow.visible=!!pos&&!firstPerson;};
  return {scene,root,update,dispose(){scene.traverse(o=>{if(o.isMesh){o.geometry?.dispose();o.material?.dispose();}});plaqueTex.dispose();shadowMap.dispose();}};
 }

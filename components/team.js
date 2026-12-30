@@ -435,7 +435,7 @@ function officeVisitorTick(state,enabled,command,t,dt,positions,sleeping,delta,h
 // The entrance portal is local to the visitor. No employee path or database
 // state can enter this separate coordinate space.
 export const OFFICE_PORTAL={x:-10.23,z:-5.55,halfWidth:1.0};
-export const WHITE_ROOM={halfX:6.2,halfZ:5.25,doorX:-5.84,doorZ:-2.75,doorHalfWidth:.89,spawn:[-5.00,-2.75],treeRadius:1.05};
+export const WHITE_ROOM={halfX:9.2,halfZ:7.8,doorX:-8.84,doorZ:-2.75,doorHalfWidth:.89,spawn:[-8.00,-2.75],treeRadius:1.12};
 const PORTAL_DIRECTIONS=new Set(['up','down','left','right']);
 function inputVector(held,delta){const v=[0,0];for(const k of new Set(held)){const d=delta(k);if(d){v[0]+=d[0];v[1]+=d[1];}}return v;}
 function resetAcrossPortal(state,location,command){
