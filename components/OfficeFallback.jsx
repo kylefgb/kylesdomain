@@ -276,7 +276,7 @@ const Architecture=memo(function Architecture({dark,monitorMask,viewX,viewY,zoom
  <HolidayBunting anchor={[1.55,5.86,-7.78]} yaw={0} length={13.2}/><HolidayBunting anchor={[-10.78,5.86,2.30]} yaw={Math.PI/2} length={9.8}/><HolidayWallLights anchor={[1.55,5.43,-7.48]} yaw={0} length={13.6}/><HolidayWallLights anchor={[-10.70,5.55,2.30]} yaw={Math.PI/2} length={10.7}/>
  <Carpet x={1.45} z={5.2} w={7.7} d={4.65}/>
 </>});
-function WhiteRoomFallback({nav,onReadNote}){
+function WhiteRoomFallback({nav,onReadNote,birthdayActive}){
  const {halfX:x,halfZ:z,doorZ}=WHITE_ROOM,[tx,ty]=p(0,.16,0);
  const tree=<g transform={`translate(${tx} ${ty})`} data-white-tree="true">
   <ellipse cy="2" rx="63" ry="25" fill="#73806f" opacity=".13"/><ellipse cy="0" rx="25" ry="11" fill="#d4d7c9"/>
@@ -286,23 +286,28 @@ function WhiteRoomFallback({nav,onReadNote}){
   {TREE_NOTES.map((note,i)=>{const sx=-58+i*29,sy=-79+(i%2)*11;return <g key={note.id} role="button" tabIndex={0} className="hanging-note-svg" aria-label={'Open hanging note '+(i+1)+': '+note.title} transform={`translate(${sx} ${sy})`} onClick={()=>onReadNote(note.id)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onReadNote(note.id)}}}><line x1="0" y1="-23" x2="0" y2="0" stroke="#ad9869" strokeWidth="1.3"/><g transform={`rotate(${i%2?-6:5})`}><rect x="-11" y="0" width="22" height="29" rx="1.5" fill={note.color} stroke="#988465" strokeWidth="1"/><circle cy="2.4" r="1.3" fill="#8c7859"/><text y="12" fontSize="8" fontWeight="700" textAnchor="middle" fill="#6d5c42">{i+1}</text><path d="M-6 16H6M-6 20H6M-6 24H3" stroke="#99886b" strokeWidth=".8"/></g></g>})}
  </g>;
  const avatar=<VisitorSprite nav={nav}/>;
- return <div className="fallback-office white-room-fallback" data-renderer="2d" data-visitor-location="white" data-visitor-position={nav.position.map(n=>n.toFixed(3)).join(',')} data-visitor-moving={String(nav.moving)}>
+ return <div className={"fallback-office white-room-fallback"+(birthdayActive?" birthday-room":"")} data-birthday={String(!!birthdayActive)} data-renderer="2d" data-visitor-location="white" data-visitor-position={nav.position.map(n=>n.toFixed(3)).join(',')} data-visitor-moving={String(nav.moving)}>
   <svg viewBox="-20 -55 1060 755" preserveAspectRatio="xMidYMid meet" aria-label="Expanded white room with a single central tree">
-   <rect x="-20" y="-55" width="1060" height="755" fill="#f7f8f7"/>
-   <Box x={0} z={0} y={-.24} w={2*x+.55} d={2*z+.55} h={.40} top="#ffffff" front="#d8dedb" side="#e4e8e5"/>
-   <Box x={0} z={-z} y={.16} w={2*x+.23} d={.23} h={6.1} top="#fff" front="#eef1ef" side="#e1e5e2"/>
-   <Box x={-x} z={0} y={.16} w={.23} d={2*z} h={6.1} top="#fff" front="#eef1ef" side="#f4f6f4"/>
+   <rect x="-20" y="-55" width="1060" height="755" fill={birthdayActive?"#ffe7ef":"#f7f8f7"}/>
+   <Box x={0} z={0} y={-.24} w={2*x+.55} d={2*z+.55} h={.40} top={birthdayActive?"#fff0d7":"#ffffff"} front={birthdayActive?"#efc2d0":"#d8dedb"} side={birthdayActive?"#f4d2d6":"#e4e8e5"}/>
+   <Box x={0} z={-z} y={.16} w={2*x+.23} d={.23} h={6.1} top="#fff" front={birthdayActive?"#ffe5ee":"#eef1ef"} side={birthdayActive?"#edbcd0":"#e1e5e2"}/>
+   <Box x={-x} z={0} y={.16} w={.23} d={2*z} h={6.1} top="#fff" front={birthdayActive?"#ffe5ee":"#eef1ef"} side={birthdayActive?"#f9d8e5":"#f4f6f4"}/>
    <Box x={-x+.13} z={doorZ} y={.16} w={.10} d={2.17} h={3.48} top="#d7dfd9" front="#c8d1cb" side="#ccd6cf"/>
    <Box x={-x+.20} z={doorZ} y={.16} w={.1} d={1.93} h={3.28} top="#fff" front="#e6ebe7" side="#f6f7f6"/>
    <circle cx={p(-x+.28,1.72,doorZ+.76)[0]} cy={p(-x+.28,1.72,doorZ+.76)[1]} r="3" fill="#9f9076"/>
    <g transform={`translate(${p(-x+.28,3.94,doorZ).join(' ')}) matrix(1 -.48 0 1 0 0)`}><rect x="-20" y="-9" width="40" height="17" rx="2" fill="#e0e6e0"/><text textAnchor="middle" fontSize="8" fontWeight="700" fill="#55675c" y="3">OFFICE</text></g>
+   {birthdayActive&&<g data-birthday-decor="true" pointerEvents="none">
+    {[-1,1].map(side=>{const [a,b]=p(side*(x-1.5),3.4,-z+1.5);return <g key={side} transform={`translate(${a} ${b})`}>{['#f7c34f','#f18ba9','#9fcddd','#b7a5e6'].map((c,i)=><g key={i} transform={`translate(${(i-1.5)*17} ${(i%3)*-13})`}><path d="M0 16Q-8 32 0 73" stroke="#ac8b71" fill="none"/><ellipse rx="12" ry="16" fill={c} stroke="#fff9" strokeWidth=".8"/><ellipse cx="-4" cy="-6" rx="3" ry="6" fill="#fff9"/></g>)}</g>})}
+    <g transform={`translate(${p(0,4.1,-z+.25).join(' ')}) matrix(1 .44 0 1 0 0)`}><rect x="-94" y="-18" width="188" height="36" rx="3" fill="#fff2e4" stroke="#e6b86f"/><text textAnchor="middle" y="6" fontSize="17" fontFamily="Georgia" fontWeight="bold" fill="#a45277">HAPPY BIRTHDAY!</text>{Array.from({length:13},(_,i)=><path key={i} d={`M${-91+i*15},-32h12l-6,13Z`} fill={['#f7c34f','#f18ba9','#9fcddd','#b7a5e6','#96d3ad'][i%5]}/>)}</g>
+    <g transform={`translate(${p(1.06,.16,0).join(' ')})`}><ellipse rx="18" ry="8" fill="#e6ba72"/><path d="M-15 -10V-2Q0 9 15 -2V-10Z" fill="#f3a8b9"/><ellipse cy="-10" rx="15" ry="6" fill="#fff9e9"/><path d="M-10 -18V-10Q0 -3 10 -10V-18Z" fill="#e8d6fb"/><ellipse cy="-18" rx="10" ry="4" fill="#fff9e9"/>{[-5,0,5].map((xx,i)=><g key={i}><path d={`M${xx} -18v-8`} stroke={['#f18ba9','#96d3ad','#9fcddd'][i]} strokeWidth="2"/><ellipse cx={xx} cy="-28" rx="1.7" ry="3" fill="#ffb433"/></g>)}</g>
+   </g>}
    {nav.position[0]+nav.position[1]<0?<>{avatar}{tree}</>:<>{tree}{avatar}</>}
   </svg>
-  <div className="white-room-caption"><b>THE WHITE ROOM</b><span>Tap a hanging note to read it.</span><span>Walk through the return door to go back.</span><div className="tree-note-index" aria-label="Read a tree note">{TREE_NOTES.map((note,i)=><button key={note.id} style={{"--note-color":note.color}} aria-label={"Read note "+(i+1)+": "+note.title} title={note.title} onClick={()=>onReadNote(note.id)}>{i+1}</button>)}</div></div>
+  <div className={"white-room-caption"+(birthdayActive?" birthday-caption":"")}><b>{birthdayActive?"HAPPY BIRTHDAY!":"THE WHITE ROOM"}</b><span>{birthdayActive?"A little celebration just for you.":"Tap a hanging note to read it."}</span><span>Walk through the return door to go back.</span><div className="tree-note-index" aria-label="Read a tree note">{TREE_NOTES.map((note,i)=><button key={note.id} style={{"--note-color":note.color}} aria-label={"Read note "+(i+1)+": "+note.title} title={note.title} onClick={()=>onReadNote(note.id)}>{i+1}</button>)}</div></div>
  </div>;
 }
 
-export default function OfficeFallback({agents,connection,selected,onSelect,dark,command,meeting,visitorMode,visitorPerspective,visitorCommand,visitorHeld,onReadNote}){
+export default function OfficeFallback({agents,connection,selected,onSelect,dark,command,meeting,visitorMode,visitorPerspective,visitorCommand,visitorHeld,onReadNote,birthdayActive,onRoomChange}){
  const [view,setView]=useState({x:0,y:0,zoom:1});const dragging=useRef(null),fridgeAngle=useRef(0),visitorState=useRef({});const [manualFridge,setManualFridge]=useState(false),[manualTrash,setManualTrash]=useState(false);
  const toggleFridge=useCallback(()=>{if(visitorMode)visitorState.current.request={kind:'fixture',fixture:'fridge'};else setManualFridge(v=>!v)},[visitorMode]);
  const toggleTrash=useCallback(()=>{if(visitorMode)visitorState.current.request={kind:'fixture',fixture:'trash'};else setManualTrash(v=>!v)},[visitorMode]);
@@ -334,7 +339,9 @@ export default function OfficeFallback({agents,connection,selected,onSelect,dark
  const vdelta=kind=>({up:[-.707,-.707],down:[.707,.707],left:[-.707,.707],right:[.707,-.707]}[kind]);
  const reservedSeats=[...visits.values()].flatMap(p=>p.spot&&!p.returning?[p.spot]:[]);if(availableFlags[0]&&!visits.has(0)){const ph=agentBreak(motion.time-breaks.current.get(0),0,roster[0].status);if((ph.moving||ph.interacting)&&!ph.returning&&breakActivity(0,ph).kind==='lounge')reservedSeats.push(BREAK_SPOTS[0]);}
  const visitorNav=visitorTick(visitorState.current,visitorMode,visitorCommand,motion.time,dt,positions,false,vdelta,consumeVisitorHeld(visitorHeld?.current,dt),{meeting:!!meetingMap,reserved:reservedSeats});
- if(visitorNav?.location==='white')return <WhiteRoomFallback nav={visitorNav} onReadNote={onReadNote}/>;
+ const visitorLocation=visitorNav?.location==='white'?'white':'office';
+ useEffect(()=>{onRoomChange?.(visitorLocation)},[visitorLocation,onRoomChange]);
+ if(visitorLocation==='white')return <WhiteRoomFallback nav={visitorNav} onReadNote={onReadNote} birthdayActive={birthdayActive}/>;
  const chooseAgent=id=>{if(visitorMode)visitorState.current.request={kind:'greet',index:TEAM.findIndex(a=>a.agent_id===id)};else onSelect(id);};
  if(visitorNav)items.push({id:'local-visitor',x:visitorNav.position[0],z:visitorNav.position[1],draw:<VisitorSprite nav={visitorNav}/>});
  let horsePetting=visitorNav?.action==='horse';let autoFridge=visitorNav?.action==='fridge',autoTrash=visitorNav?.action==='trash',coffeeActive=visitorNav?.action==='coffee',waterActive=visitorNav?.action==='water',gameKind=visitorNav?.action==='tv'?'Rally':null,gameElapsed=visitorNav?.action==='tv'?visitorNav.actionTime:0;roster.forEach((a,i)=>{const available=availableFlags[i];const phase=visits.get(i)||(available?agentBreak(motion.time-breaks.current.get(i),i,a.status):{progress:0,interacting:false,moving:false});const home=HOME_SEATS[i],act=breakActivity(i,phase),spot=phase.social?phase.spot:act.position;const target=(phase.meeting||available)&&(phase.hold||phase.moving&&!phase.returning||phase.interacting)?spot:home;const nav=navigate(paths.current[i],i,target,dt,navigationPeers(paths.current.map((p,j)=>p.position||HOME_SEATS[j]),i,false).concat(visitorNav?[visitorNav.position]:[]));const [x,z]=nav.position,atDesk=Math.hypot(x-home[0],z-home[1])<.12;if(phase.game&&phase.interacting&&nav.arrived){gameKind=phase.gameKind;gameElapsed=phase.elapsed;}if(available&&phase.interacting&&nav.arrived&&act.kind==="trash")autoTrash=true;if(available&&phase.interacting&&nav.arrived&&act.kind==="fridge"&&phase.elapsed<14)autoFridge=true;if(available&&phase.interacting&&nav.arrived&&act.kind==="coffee")coffeeActive=true;if(available&&phase.interacting&&nav.arrived&&act.kind==="water")waterActive=true;if(available&&phase.interacting&&nav.arrived&&(phase.horse||act.kind==="horse"))horsePetting=true;const visual={...phase,time:motion.time,atDesk,deskIdle:available&&atDesk&&nav.seated&&!phase.interacting?idleDeskMotion(motion.time,i):{kind:"rest",amount:0},activity:act.kind,gait:nav.gait,line:phase.social?phase.line:phase.elapsed%11<5?act.line:"",moving:nav.moving&&!nav.arrived,interacting:(phase.meeting||available)&&phase.interacting&&nav.arrived,seated:nav.seated};items.push({id:a.agent_id,x,z:z+.1,draw:<Person agent={a} index={i} live={live} selected={selected} onSelect={chooseAgent} x={x} z={z} phase={visual}/>})});

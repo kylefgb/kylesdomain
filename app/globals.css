@@ -219,3 +219,13 @@ html,body{height:100%;margin:0;overflow:hidden;background:#f7faf8}
 .tree-note-return{padding:10px 17px;border:1px solid #52735b}
 .tree-note-reader button:focus-visible{outline:2px solid #607a5f;outline-offset:3px}
 @media(max-width:640px){.tree-note-index{gap:5px}.tree-note-index button{width:44px;height:44px;min-width:44px}.tree-note-paper{padding:44px 22px 25px}.tree-note-paper h2{font-size:30px}.tree-note-paper p{font-size:17px}.white-room-caption{white-space:normal}}
+
+/* Birthday celebration stays inside the visitor's white room; it never alters
+   employee statuses or the normal office theme. */
+.immersive-office .white-room-fallback.birthday-room{background:#ffe7ef!important}
+.birthday-caption{background:#fff0e7f5;border-color:#e6b86f;color:#93526e;box-shadow:0 4px 20px #c788a333}
+.birthday-caption b{color:#ad4e79;letter-spacing:2.5px}
+.birthday-reader::backdrop{background:#77334c32;backdrop-filter:blur(1px)}
+.birthday-reader .tree-note-paper{border:2px solid #e2ad65;box-shadow:inset 0 0 60px #fff5e455}
+.birthday-reader .tree-note-kicker{color:#9b4b71}
+.birthday-reader .tree-note-return{background:#a45778;border-color:#914969}

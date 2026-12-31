@@ -823,10 +823,10 @@ function buildOffice(scene){
   return {horse,horseHead,horseLegs,treeGlow,wallStrings,surfaceAtlas,staticSaved,dividerGlass,glassPanes:panes.length,people,visitor,visitorFixtures,sky,cityPortal,room,loungeShade,lights,shades,hourHand,minuteHand,secondHand,wallBack,wallLeft,southWall,eastWall,wallDisplays,portraitMaterials,portraitLights,fridge,fridgeDoor,steam,waterFlow,trash,trashLid,tvCanvas,tvTex,tvLight};
 }
 
-export default function OfficeScene({agents,connection,selected,onSelect,dark,command,meeting,visitorMode,visitorPerspective,visitorCommand,visitorHeld,onReadNote,onRendererChange}){
+export default function OfficeScene({agents,connection,selected,onSelect,dark,command,meeting,visitorMode,visitorPerspective,visitorCommand,visitorHeld,onReadNote,birthdayActive,onRoomChange,onRendererChange}){
   const host=useRef(null),tags=useRef({}),world=useRef(null),visitorTag=useRef(null);
-  const latest=useRef({agents,connection,selected,onSelect,dark,meeting,visitorMode,visitorPerspective,visitorCommand,visitorHeld,onReadNote,onRendererChange});
-  latest.current={agents,connection,selected,onSelect,dark,meeting,visitorMode,visitorPerspective,visitorCommand,visitorHeld,onReadNote,onRendererChange};
+  const latest=useRef({agents,connection,selected,onSelect,dark,meeting,visitorMode,visitorPerspective,visitorCommand,visitorHeld,onReadNote,birthdayActive,onRoomChange,onRendererChange});
+  latest.current={agents,connection,selected,onSelect,dark,meeting,visitorMode,visitorPerspective,visitorCommand,visitorHeld,onReadNote,birthdayActive,onRoomChange,onRendererChange};
   const [failed,setFailed]=useState(false),[location,setLocation]=useState('office');
   useEffect(()=>{if(failed)onRendererChange?.('2d');},[failed,onRendererChange]);
   useEffect(()=>{
@@ -943,7 +943,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         if(enter){whiteRoom??=createWhiteRoom();officeView={position:camera.position.clone(),target:controls.target.clone(),zoom:camera.zoom};whiteRoom.root.add(vp.g);camera.position.copy(whiteCameraPosition);controls.target.set(0,1.75,0);camera.zoom=.98;if(fpActive){yaw=-Math.PI/2;pitch=0;}for(const tag of Object.values(tags.current))if(tag)tag.style.visibility='hidden';}
         else{sceneData.room.add(vp.g);if(fpActive){yaw=-Math.PI/2;pitch=0;}if(officeView){camera.position.copy(officeView.position);controls.target.copy(officeView.target);camera.zoom=officeView.zoom;}else{camera.position.copy(cameraPosition);controls.target.set(0,1.7,0);camera.zoom=1;}}
         camera.updateProjectionMatrix();if(!fpActive)controls.update();camera.updateMatrixWorld();cacheValid=false;renderer.shadowMap.needsUpdate=true;
-        renderer.domElement.dataset.visitorLocation=enter?'white':'office';setLocation(enter?'white':'office');
+        renderer.domElement.dataset.visitorLocation=enter?'white':'office';if(!enter)renderer.domElement.dataset.birthday='false';setLocation(enter?'white':'office');latest.current.onRoomChange?.(enter?'white':'office');
       }
       function poseVisitor(visitorNav,t,blend){
         const vp=sceneData.visitor;vp.g.visible=!!visitorNav&&!fpActive;updateFirstPerson(visitorNav);
@@ -963,7 +963,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         renderer.domElement.dataset.visitorMoving=String(!!visitorNav?.moving);
       }
       function renderWhite(nav){
-        lightField.update(false);const view=activeCamera();whiteRoom.update(view,nav?.position,fpActive);renderer.autoClear=true;view.layers.set(0);renderer.render(whiteRoom.scene,view);view.layers.enable(1);
+        lightField.update(false);const view=activeCamera();whiteRoom.setBirthday(!!latest.current.birthdayActive);renderer.domElement.dataset.birthday=String(!!latest.current.birthdayActive);whiteRoom.update(view,nav?.position,fpActive);renderer.autoClear=true;view.layers.set(0);renderer.render(whiteRoom.scene,view);view.layers.enable(1);
       }
       function draw(ms){
         if(disposed)return;frame=requestAnimationFrame(draw);if(document.hidden){lastFrame.t=0;return;}const t=ms*.001;const elapsed=lastFrame.t?Math.max(0,t-lastFrame.t):.016;const dt=Math.min(.06,elapsed),visitorDt=Math.min(.20,elapsed);lastFrame.t=t;
@@ -1172,10 +1172,10 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
     controls.update();
   },[command]);
   const live=connection==='live';
-  if(failed)return <OfficeFallback {...{agents,connection,selected,onSelect,dark,command,meeting,visitorMode,visitorPerspective,visitorCommand,visitorHeld,onReadNote}}/>;
+  if(failed)return <OfficeFallback {...{agents,connection,selected,onSelect,dark,command,meeting,visitorMode,visitorPerspective,visitorCommand,visitorHeld,onReadNote,birthdayActive,onRoomChange}}/>;
   return <div ref={host} className="scene-container" data-visitor-location={location} role="group" aria-label={visitorMode&&visitorPerspective?'First-person visitor view of the office':'An isometric 3D office showing six AI teammate avatars and their reported statuses'}>
     {visitorMode&&visitorPerspective&&<span className="first-person-reticle" aria-hidden="true"/>}
-    {location==='white'&&<div className="white-room-caption"><b>THE WHITE ROOM</b><span>Tap a hanging note to read it.</span><span>Walk through the return door to go back.</span><div className="tree-note-index" aria-label="Read a tree note">{TREE_NOTES.map((note,i)=><button key={note.id} style={{"--note-color":note.color}} aria-label={"Read note "+(i+1)+": "+note.title} title={note.title} onClick={()=>onReadNote(note.id)}>{i+1}</button>)}</div></div>}
+    {location==='white'&&<div className={"white-room-caption"+(birthdayActive?" birthday-caption":"")}><b>{birthdayActive?"HAPPY BIRTHDAY!":"THE WHITE ROOM"}</b><span>{birthdayActive?"A little celebration just for you.":"Tap a hanging note to read it."}</span><span>Walk through the return door to go back.</span><div className="tree-note-index" aria-label="Read a tree note">{TREE_NOTES.map((note,i)=><button key={note.id} style={{"--note-color":note.color}} aria-label={"Read note "+(i+1)+": "+note.title} title={note.title} onClick={()=>onReadNote(note.id)}>{i+1}</button>)}</div></div>}
     {<div className="scene-labels">
       {visitorMode&&<div ref={visitorTag} className="scene-tag visitor-tag" style={{visibility:"hidden"}}>Visitor</div>}
       {agents.map(a=>{const s=live?a.status:'offline';const busy=isBusy(s);return <div key={a.agent_id} ref={e=>{tags.current[a.agent_id]=e}} className={`scene-tag ${busy?'busy':s==='offline'?'offline':''} ${selected===a.agent_id?'selected':''}`} style={{'--status':STATUS[s]?.color,visibility:'hidden'}}><span className="scene-speech" hidden/>{busy&&<i/>}{a.display_name} · {live?STATUS[s].label:'Unknown'}</div>})}

@@ -13,29 +13,35 @@ const OFFICE_TRACKS=[
  {id:'cocoa',name:'Cocoa by the Window',file:'cocoa-by-window.mp3?v=1',style:'Original cozy holiday bossa'},
  {id:'starlit',name:'Starlit Avenue',file:'starlit-avenue.mp3?v=1',style:'Original festive piano jazz'}
 ];
-function OfficeMusic(){
- const player=useRef(null),enabled=useRef(true),startRef=useRef(null),switchRef=useRef(null),version=useRef(0),[mode,setMode]=useState('ready'),[trackId,setTrackId]=useState(OFFICE_TRACKS[0].id);
- const track=OFFICE_TRACKS.find(t=>t.id===trackId)||OFFICE_TRACKS[0];
+// Birthday tune: Mildred J. Hill, Good-Morning to All, Song Stories for the Kindergarten (1893), public-domain score.
+const BIRTHDAY_TRACK={id:'birthday',name:'Happy Birthday!',file:'birthday-song.mp3?v=1',style:'Instrumental · M. J. Hill (1893)'};
+function OfficeMusic({birthdayController,birthdayActive}){
+ const player=useRef(null),enabled=useRef(true),startRef=useRef(null),switchRef=useRef(null),version=useRef(0),birthday=useRef(false),[mode,setMode]=useState('ready'),[trackId,setTrackId]=useState(OFFICE_TRACKS[0].id);
+ const track=birthdayActive?BIRTHDAY_TRACK:OFFICE_TRACKS.find(t=>t.id===trackId)||OFFICE_TRACKS[0];
  useEffect(()=>{let disposed=false;let initial=OFFICE_TRACKS[0];try{enabled.current=localStorage.getItem('office-jazz-muted')!=='yes';initial=OFFICE_TRACKS.find(t=>t.id===localStorage.getItem('office-jazz-track'))||initial;}catch{}
  setTrackId(initial.id);const audio=new Audio(new URL(initial.file,window.location.href).href);audio.loop=false;audio.volume=.38;audio.preload='auto';player.current=audio;if(!enabled.current)setMode('muted');
  const start=()=>{if(!enabled.current||disposed||document.hidden)return;const request=++version.current;audio.play().then(()=>{if(!disposed&&enabled.current&&request===version.current)setMode('playing')}).catch(()=>{if(!disposed&&enabled.current&&request===version.current)setMode('ready')})};startRef.current=start;
  let current=initial.id;const switchTrack=next=>{if(!next||disposed)return;version.current++;audio.pause();audio.src=new URL(next.file,window.location.href).href;audio.load();current=next.id;setTrackId(next.id);try{localStorage.setItem('office-jazz-track',next.id)}catch{}if(enabled.current){setMode('ready');start()}else setMode('muted')};switchRef.current=switchTrack;
- const advance=()=>switchTrack(OFFICE_TRACKS[(OFFICE_TRACKS.findIndex(t=>t.id===current)+1)%OFFICE_TRACKS.length]);audio.addEventListener('ended',advance);
- const unlock=e=>{if(e.target?.closest?.('.office-music-widget')||!audio.paused)return;start();};
- const visibility=()=>{if(document.hidden){version.current++;audio.pause();if(enabled.current)setMode('ready')}else start();};window.addEventListener('pointerdown',unlock);window.addEventListener('keydown',unlock);document.addEventListener('visibilitychange',visibility);start();
- return()=>{disposed=true;version.current++;audio.pause();audio.src='';audio.removeEventListener('ended',advance);player.current=null;startRef.current=null;switchRef.current=null;window.removeEventListener('pointerdown',unlock);window.removeEventListener('keydown',unlock);document.removeEventListener('visibilitychange',visibility)}},[]);
- const selectSong=e=>{const next=OFFICE_TRACKS.find(t=>t.id===e.target.value);if(next&&next.id!==trackId)switchRef.current?.(next)};
+ let savedTime=0;
+ const birthdayStart=()=>{if(disposed)return;version.current++;if(!birthday.current){savedTime=audio.currentTime;birthday.current=true;}audio.pause();audio.src=new URL(BIRTHDAY_TRACK.file,window.location.href).href;audio.load();audio.currentTime=0;setMode(enabled.current?'ready':'muted');start();};
+ const birthdayStop=()=>{if(!birthday.current||disposed)return;version.current++;birthday.current=false;audio.pause();const saved=OFFICE_TRACKS.find(t=>t.id===current)||initial;audio.src=new URL(saved.file,window.location.href).href;audio.load();try{audio.currentTime=savedTime}catch{}setMode(enabled.current?'ready':'muted');start();};
+ birthdayController.current={start:birthdayStart,stop:birthdayStop};
+ const advance=()=>{if(birthday.current){setMode(enabled.current?'ready':'muted');return;}switchTrack(OFFICE_TRACKS[(OFFICE_TRACKS.findIndex(t=>t.id===current)+1)%OFFICE_TRACKS.length]);};audio.addEventListener('ended',advance);
+ const unlock=e=>{if(birthday.current||e.target?.closest?.('.office-music-widget')||!audio.paused)return;start();};
+ const visibility=()=>{if(document.hidden){version.current++;audio.pause();if(enabled.current)setMode('ready')}else if(!birthday.current||!audio.ended)start();};window.addEventListener('pointerdown',unlock);window.addEventListener('keydown',unlock);document.addEventListener('visibilitychange',visibility);start();
+ return()=>{disposed=true;version.current++;audio.pause();audio.src='';audio.removeEventListener('ended',advance);birthdayController.current=null;player.current=null;startRef.current=null;switchRef.current=null;window.removeEventListener('pointerdown',unlock);window.removeEventListener('keydown',unlock);document.removeEventListener('visibilitychange',visibility)}},[]);
+ const selectSong=e=>{if(birthday.current)return;const next=OFFICE_TRACKS.find(t=>t.id===e.target.value);if(next&&next.id!==trackId)switchRef.current?.(next)};
  const toggle=()=>{const audio=player.current;if(!audio)return;if(mode==='playing'){version.current++;enabled.current=false;audio.pause();setMode('muted');try{localStorage.setItem('office-jazz-muted','yes')}catch{}}else{enabled.current=true;try{localStorage.removeItem('office-jazz-muted')}catch{}startRef.current?.();}};
- return <div className="office-music-widget"><div className="office-music-row"><button className="office-music" onClick={toggle} aria-label={mode==='playing'?'Mute jazz music':'Play jazz music'} aria-pressed={mode==='playing'} title={mode==='playing'?'Mute Christmas jazz':'Play Christmas jazz'}>{mode==='playing'?'♫ Jazz on':mode==='muted'?'♪ Jazz muted':'♪ Play jazz'}</button><select className="office-track-select" aria-label="Select Christmas jazz song" value={trackId} onChange={selectSong}>{OFFICE_TRACKS.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></div><a className="office-music-credit" href={track.file} target="_blank" rel="noopener noreferrer" title={'Original jazz by Jonatan · '+track.name}>{track.name}<br/><span>{track.style}</span></a></div>;
+ return <div className="office-music-widget"><div className="office-music-row"><button className="office-music" onClick={toggle} aria-label={mode==='playing'?(birthdayActive?'Mute birthday music':'Mute jazz music'):(birthdayActive?'Play birthday music':'Play jazz music')} aria-pressed={mode==='playing'} title={birthdayActive?'Birthday music':mode==='playing'?'Mute Christmas jazz':'Play Christmas jazz'}>{birthdayActive?(mode==='playing'?'♫ Birthday on':mode==='muted'?'♪ Birthday muted':'♪ Play birthday'):mode==='playing'?'♫ Jazz on':mode==='muted'?'♪ Jazz muted':'♪ Play jazz'}</button>{!birthdayActive&&<select className="office-track-select" aria-label="Select Christmas jazz song" value={trackId} onChange={selectSong}>{OFFICE_TRACKS.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select>}</div><a className="office-music-credit" href={track.file} target="_blank" rel="noopener noreferrer" title={birthdayActive?'Public-domain melody, 1893 score':'Original jazz by Jonatan · '+track.name}>{track.name}<br/><span>{track.style}</span></a></div>;
 }
-function TreeNoteReader({note,onClose}){
+function TreeNoteReader({note,onClose,birthdayActive}){
  const ref=useRef(null);
  useEffect(()=>{const el=ref.current;if(el&&!el.open)el.showModal();return()=>{if(el?.open)el.close();}},[]);
  const index=TREE_NOTES.indexOf(note)+1;
- return <dialog ref={ref} className="tree-note-reader" aria-labelledby="note-title" aria-describedby="note-body" onCancel={e=>{e.preventDefault();onClose()}} onClick={e=>{if(e.target===e.currentTarget)onClose()}}>
+ return <dialog ref={ref} className={"tree-note-reader"+(birthdayActive?" birthday-reader":"")} aria-labelledby="note-title" aria-describedby="note-body" onCancel={e=>{e.preventDefault();onClose()}} onClick={e=>{if(e.target===e.currentTarget)onClose()}}>
   <article className="tree-note-paper" style={{"--note-color":note.color}}>
    <button className="tree-note-close" aria-label="Close note" onClick={onClose} autoFocus>×</button>
-   <span className="tree-note-kicker">THE WHITE ROOM · NOTE {index} OF {TREE_NOTES.length}</span>
+   <span className="tree-note-kicker">{birthdayActive?"HAPPY BIRTHDAY! · ":"THE WHITE ROOM · "}NOTE {index} OF {TREE_NOTES.length}</span>
    <h2 id="note-title">{note.title}</h2><p id="note-body">{note.body}</p>
    <button className="tree-note-return" onClick={onClose}>Return to the tree</button>
   </article>
@@ -47,9 +53,10 @@ export default function Page(){
  useEffect(()=>{setNow(new Date());const interval=setInterval(()=>setNow(new Date()),15000);return()=>clearInterval(interval)},[]);
  useEffect(()=>{const handler=e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')){setMenu(false);setSelected(null)}};window.addEventListener('keydown',handler);return()=>window.removeEventListener('keydown',handler)},[]);
  const [visitorMode,setVisitorMode]=useState(true),[visitorPerspective,setVisitorPerspective]=useState(false),[visitorCommand,setVisitorCommand]=useState({id:0});const visitorHeld=useRef(new Map()),lastPadPointer=useRef(0);
- const [treeNote,setTreeNote]=useState(null),[rendererKind,setRendererKind]=useState('loading');
+ const [treeNote,setTreeNote]=useState(null),[rendererKind,setRendererKind]=useState('loading'),[birthdayActive,setBirthdayActive]=useState(false);const birthdayController=useRef(null);
  const onRendererChange=useCallback(kind=>{setRendererKind(kind);if(kind!=='3d')setVisitorPerspective(false)},[]);
- const openTreeNote=useCallback(id=>{visitorHeld.current.clear();setTreeNote(TREE_NOTES.find(n=>n.id===id)||null)},[]);
+ const openTreeNote=useCallback(id=>{const note=TREE_NOTES.find(n=>n.id===id);if(!note)return;visitorHeld.current.clear();birthdayController.current?.start();setBirthdayActive(true);setTreeNote(note)},[]);
+ const onRoomChange=useCallback(location=>{if(location!=='white'){birthdayController.current?.stop();setBirthdayActive(false);setTreeNote(null);}},[]);
  const visitorMove=kind=>setVisitorCommand(c=>({id:c.id+1,kind}));
  const clearHeld=()=>visitorHeld.current.clear();
  useEffect(()=>{if(!visitorMode||treeNote){clearHeld();return;}return installVisitorInput(visitorHeld.current,lastPadPointer);},[visitorMode,treeNote]);
@@ -61,12 +68,12 @@ export default function Page(){
  const choose=id=>{setSelected(id);setMenu(true)};
  const fullscreen=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}};
  return <main className={'immersive-office '+(dark?'night':'day')+(menu?' menu-open':'')} suppressHydrationWarning>
-   <OfficeMusic/>
+   <OfficeMusic birthdayController={birthdayController} birthdayActive={birthdayActive}/>
    <section className="scene-wrap immersive-scene" aria-label="Kyle’s Domain AI office">
-     <OfficeScene agents={agents} connection={connection} selected={selected} onSelect={choose} dark={dark} command={command} meeting={meeting} visitorMode={visitorMode} visitorPerspective={visitorPerspective} visitorCommand={visitorCommand} visitorHeld={visitorHeld} onReadNote={openTreeNote} onRendererChange={onRendererChange}/>
+     <OfficeScene agents={agents} connection={connection} selected={selected} onSelect={choose} dark={dark} command={command} meeting={meeting} visitorMode={visitorMode} visitorPerspective={visitorPerspective} visitorCommand={visitorCommand} visitorHeld={visitorHeld} onReadNote={openTreeNote} birthdayActive={birthdayActive} onRoomChange={onRoomChange} onRendererChange={onRendererChange}/>
      {!hasLive&&<div className="scene-notice"><span className="signal"/> {stateLabels[connection]} {error&&<span>{error}</span>} <span>Live status may be unavailable.</span></div>}
    </section>
-   <div className="visitor-tools"><button className="dashboard-toggle" aria-label={menu?'Close dashboard':'Open dashboard'} aria-expanded={menu} onClick={()=>{setMenu(x=>!x);if(menu)setSelected(null)}}><span aria-hidden="true">▦</span> {menu?'Close Dashboard':'Dashboard'}</button><button className="visitor-toggle" aria-pressed={visitorMode} onClick={()=>{clearHeld();setVisitorMode(v=>!v);setVisitorPerspective(false);setTreeNote(null)}}>{visitorMode?'Exit visitor':'▶ Play as visitor'}</button>{visitorMode&&<><button className="visitor-camera" aria-label="First-person camera" aria-pressed={visitorPerspective} disabled={rendererKind!=='3d'} title={rendererKind==='2d'?'First person requires a 3D-capable browser':undefined} onClick={()=>{clearHeld();setVisitorPerspective(v=>!v)}}>{rendererKind==='2d'?'◉ 3D view unavailable':visitorPerspective?"◈ Overview":"◉ First person"}</button><div className="visitor-help">{visitorPerspective?"WASD or D-pad to walk. Drag to look around; tap objects to interact. Walk through the entrance to visit the white room.":"Hold WASD, arrows or the D-pad to walk; release to stop. Walk through the entrance to visit the white room. Tap objects to interact."}</div><div className="visitor-pad" aria-label="Visitor movement">{[['up','↑'],['left','←'],['down','↓'],['right','→']].map(([k,label])=><button key={k} className={'visitor-dir '+k} aria-label={'Move visitor '+k} data-visitor-direction={k} onClick={e=>{if(e.detail===0&&Date.now()-lastPadPointer.current>450)visitorMove(k)}}>{label}</button>)}</div></>}</div>
+   <div className="visitor-tools"><button className="dashboard-toggle" aria-label={menu?'Close dashboard':'Open dashboard'} aria-expanded={menu} onClick={()=>{setMenu(x=>!x);if(menu)setSelected(null)}}><span aria-hidden="true">▦</span> {menu?'Close Dashboard':'Dashboard'}</button><button className="visitor-toggle" aria-pressed={visitorMode} onClick={()=>{clearHeld();setVisitorMode(v=>!v);setVisitorPerspective(false);setTreeNote(null);onRoomChange('office')}}>{visitorMode?'Exit visitor':'▶ Play as visitor'}</button>{visitorMode&&<><button className="visitor-camera" aria-label="First-person camera" aria-pressed={visitorPerspective} disabled={rendererKind!=='3d'} title={rendererKind==='2d'?'First person requires a 3D-capable browser':undefined} onClick={()=>{clearHeld();setVisitorPerspective(v=>!v)}}>{rendererKind==='2d'?'◉ 3D view unavailable':visitorPerspective?"◈ Overview":"◉ First person"}</button><div className="visitor-help">{visitorPerspective?"WASD or D-pad to walk. Drag to look around; tap objects to interact. Walk through the entrance to visit the white room.":"Hold WASD, arrows or the D-pad to walk; release to stop. Walk through the entrance to visit the white room. Tap objects to interact."}</div><div className="visitor-pad" aria-label="Visitor movement">{[['up','↑'],['left','←'],['down','↓'],['right','→']].map(([k,label])=><button key={k} className={'visitor-dir '+k} aria-label={'Move visitor '+k} data-visitor-direction={k} onClick={e=>{if(e.detail===0&&Date.now()-lastPadPointer.current>450)visitorMove(k)}}>{label}</button>)}</div></>}</div>
    <button className="office-menu-button" aria-label={menu?'Close office controls':'Open office controls'} aria-expanded={menu} onClick={()=>{setMenu(x=>!x);if(menu)setSelected(null)}} title="Live status, team and view controls"><span className={hasLive?'signal live':'signal'}/><span>{stateLabels[connection]}</span><span className="office-menu-count">{hasLive?active+' working':'—'}</span><span aria-hidden="true">{menu?'×':'⋯'}</span></button>
    {menu&&<aside className="office-flyout" aria-label="Office controls">
      <div className="office-flyout-title"><strong>Team &amp; view</strong><button aria-label="Close panel" onClick={()=>{setMenu(false);setSelected(null)}}>×</button></div>
@@ -77,6 +84,6 @@ export default function Page(){
      <div className="zoom-controls"><button title="Zoom in" aria-label="Zoom in" onClick={()=>emit('in')}>＋</button><button title="Zoom out" aria-label="Zoom out" onClick={()=>emit('out')}>−</button><button title="Move view left" aria-label="Move view left" onClick={()=>emit('left')}>←</button><button title="Move view right" aria-label="Move view right" onClick={()=>emit('right')}>→</button><button title="Reset view" aria-label="Reset view" onClick={()=>emit('reset')}>↺</button><button title="Fullscreen" aria-label="Toggle fullscreen" onClick={fullscreen}>⛶</button></div>
      <div className="office-flyout-note">Last sync: {fmtStamp(lastSync)}<br/>Screens, idle activities and dialogue are illustrative. Status is live when connected.</div>
    </aside>}
-   {treeNote&&<TreeNoteReader note={treeNote} onClose={()=>{clearHeld();setTreeNote(null)}}/>}
+   {treeNote&&<TreeNoteReader note={treeNote} birthdayActive={birthdayActive} onClose={()=>{clearHeld();setTreeNote(null)}}/>}
  </main>
 }

@@ -62,6 +62,36 @@ export function createWhiteRoom(){
  const contact=new THREE.MeshBasicMaterial({map:shadowMap,transparent:true,depthWrite:false,toneMapped:false});
  const treeShadow=new THREE.Mesh(shadowGeo,contact);treeShadow.rotation.x=-Math.PI/2;treeShadow.scale.set(5.6,4.8,1);treeShadow.position.set(.25,.164,.1);root.add(treeShadow);
  const visitorShadow=new THREE.Mesh(shadowGeo,contact);visitorShadow.rotation.x=-Math.PI/2;visitorShadow.scale.set(1.15,.85,1);visitorShadow.position.y=.165;root.add(visitorShadow);
+ // A visitor-only birthday set. Static meshes keep the celebration lightweight.
+ const party=group();party.name='Birthday celebration';party.visible=false;
+ const colors=[0xf7c34f,0xf18ba9,0x9fcddd,0xb7a5e6,0x96d3ad];
+ const balloonGeo=new THREE.SphereGeometry(1,18,12);
+ const tubeGeo=new THREE.CylinderGeometry(.012,.012,1,6);
+ for(const [cx,cz] of [[-x+1.6,-z+1.6],[x-1.6,-z+1.6],[x-1.6,z-1.6],[-x+1.6,z-1.6]]){
+   for(let i=0;i<4;i++){const bx=cx+Math.cos(i*1.57)*.45,bz=cz+Math.sin(i*1.57)*.45,by=3.1+(i%3)*.42;
+    const balloon=new THREE.Mesh(balloonGeo,material(colors[i]));balloon.position.set(bx,by,bz);balloon.scale.set(.39,.52,.39);party.add(balloon);
+    const ribbon=new THREE.Mesh(tubeGeo,material(0xb48b72));ribbon.position.set(bx,(by-.5+.38)/2,bz);ribbon.scale.y=by-.88;party.add(ribbon);
+   }
+ }
+ // A small layered cake beside the trunk (not in the walking path).
+ const cake=new THREE.Group();cake.position.set(1.06,.16,0);party.add(cake);
+ const round=(radius,height,yy,c)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,height,32),material(c));m.position.y=yy;cake.add(m);};
+ round(.56,.09,.045,0xf1ce8d);round(.47,.32,.24,0xf3a8b9);round(.47,.055,.43,0xfff9e9);round(.32,.21,.565,0xe8d6fb);round(.32,.055,.696,0xfff9e9);
+ for(let i=0;i<5;i++){const a=i*2*Math.PI/5,xx=Math.cos(a)*.21,zz=Math.sin(a)*.21;
+   box(cake,.037,.20,.037,xx,.81,zz,colors[i]);const flame=new THREE.Mesh(balloonGeo,new THREE.MeshBasicMaterial({color:0xffb433}));flame.scale.set(.037,.077,.037);flame.position.set(xx,.95,zz);cake.add(flame);
+ }
+ // Bunting is high on each wall and leaves the doorway and notes unobstructed.
+ const flagGeo=new THREE.BufferGeometry();flagGeo.setAttribute('position',new THREE.Float32BufferAttribute([-.25,0,0,.25,0,0,0,-.43,0],3));flagGeo.computeVertexNormals();
+ const flagMaterials=colors.map(c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));
+ const bannerCanvas=document.createElement('canvas');bannerCanvas.width=1024;bannerCanvas.height=256;const bctx=bannerCanvas.getContext('2d');bctx.fillStyle='#fff2e4';bctx.fillRect(0,0,1024,256);bctx.strokeStyle='#e6b86f';bctx.lineWidth=10;bctx.strokeRect(10,10,1004,236);bctx.textAlign='center';bctx.fillStyle='#a45277';bctx.font='bold 100px Georgia';bctx.fillText('HAPPY BIRTHDAY!',512,161);
+ const bannerTex=new THREE.CanvasTexture(bannerCanvas);bannerTex.colorSpace=THREE.SRGBColorSpace;
+ const wallDecor=(wall,xx,zz,rotation)=>{const g=new THREE.Group();g.position.set(xx,4.9,zz);g.rotation.y=rotation;wall.add(g);
+   const banner=new THREE.Mesh(new THREE.PlaneGeometry(6,1.5),new THREE.MeshBasicMaterial({map:bannerTex,toneMapped:false}));banner.position.y=-.98;g.add(banner);
+   for(let i=0;i<15;i++){const flag=new THREE.Mesh(flagGeo,flagMaterials[i%colors.length]);flag.position.set((i-7)*.46,-.16-.38*(1-((i-7)/7)**2),.015);g.add(flag);}return g;};
+ const wallParties=[wallDecor(north,0,-z+.14,0),wallDecor(east,x-.14,0,-Math.PI/2),wallDecor(south,0,z-.14,Math.PI)];
+ wallParties.forEach(g=>g.visible=false);
+ let celebrating=false;
+ const setBirthday=active=>{if(celebrating===active)return;celebrating=active;party.visible=active;wallParties.forEach(g=>g.visible=active);scene.background.set(active?0xffe7ef:0xf7f8f7);material(0xffffff).color.set(active?0xffedd6:0xffffff);material(0xfdfefd).color.set(active?0xffe9ee:0xfdfefd);material(0xe1e5e3).color.set(active?0xf3bed1:0xe1e5e3);env.color.set(active?0xfff4e6:0xffffff);sun.color.set(active?0xfff3df:0xffffff);};
  const update=(camera,pos,firstPerson=false)=>{west.visible=firstPerson||camera.position.x>=-1;east.visible=firstPerson||camera.position.x<-1;north.visible=firstPerson||camera.position.z>=-1;south.visible=firstPerson||camera.position.z<-1;ceiling.visible=firstPerson;if(pos)visitorShadow.position.set(pos[0],.165,pos[1]);visitorShadow.visible=!!pos&&!firstPerson;};
- return {scene,root,notes,update,dispose(){scene.traverse(o=>{if(o.isMesh){o.geometry?.dispose();o.material?.dispose();}});plaqueTex.dispose();shadowMap.dispose();noteTextures.forEach(t=>t.dispose());}};
+ return {scene,root,notes,update,setBirthday,dispose(){scene.traverse(o=>{if(o.isMesh){o.geometry?.dispose();o.material?.dispose();}});plaqueTex.dispose();bannerTex.dispose();shadowMap.dispose();noteTextures.forEach(t=>t.dispose());}};
 }
