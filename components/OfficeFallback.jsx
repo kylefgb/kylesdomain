@@ -288,10 +288,10 @@ function WhiteRoomFallback({nav,onReadNote,birthdayActive}){
  const avatar=<VisitorSprite nav={nav}/>;
  return <div className={"fallback-office white-room-fallback"+(birthdayActive?" birthday-room":"")} data-birthday={String(!!birthdayActive)} data-renderer="2d" data-visitor-location="white" data-visitor-position={nav.position.map(n=>n.toFixed(3)).join(',')} data-visitor-moving={String(nav.moving)}>
   <svg viewBox="-20 -55 1060 755" preserveAspectRatio="xMidYMid meet" aria-label="Expanded white room with a single central tree">
-   <rect x="-20" y="-55" width="1060" height="755" fill={birthdayActive?"#ffe7ef":"#f7f8f7"}/>
-   <Box x={0} z={0} y={-.24} w={2*x+.55} d={2*z+.55} h={.40} top={birthdayActive?"#fff0d7":"#ffffff"} front={birthdayActive?"#efc2d0":"#d8dedb"} side={birthdayActive?"#f4d2d6":"#e4e8e5"}/>
-   <Box x={0} z={-z} y={.16} w={2*x+.23} d={.23} h={6.1} top="#fff" front={birthdayActive?"#ffe5ee":"#eef1ef"} side={birthdayActive?"#edbcd0":"#e1e5e2"}/>
-   <Box x={-x} z={0} y={.16} w={.23} d={2*z} h={6.1} top="#fff" front={birthdayActive?"#ffe5ee":"#eef1ef"} side={birthdayActive?"#f9d8e5":"#f4f6f4"}/>
+   <rect x="-20" y="-55" width="1060" height="755" fill={birthdayActive?"#7854ab":"#f7f8f7"}/>
+   <Box x={0} z={0} y={-.24} w={2*x+.55} d={2*z+.55} h={.40} top={birthdayActive?"#e5d4ff":"#ffffff"} front={birthdayActive?"#a187d1":"#d8dedb"} side={birthdayActive?"#a78ad5":"#e4e8e5"}/>
+   <Box x={0} z={-z} y={.16} w={2*x+.23} d={.23} h={6.1} top="#fff" front={birthdayActive?"#c5a7ee":"#eef1ef"} side={birthdayActive?"#a187d1":"#e1e5e2"}/>
+   <Box x={-x} z={0} y={.16} w={.23} d={2*z} h={6.1} top="#fff" front={birthdayActive?"#c5a7ee":"#eef1ef"} side={birthdayActive?"#b79add":"#f4f6f4"}/>
    <Box x={-x+.13} z={doorZ} y={.16} w={.10} d={2.17} h={3.48} top="#d7dfd9" front="#c8d1cb" side="#ccd6cf"/>
    <Box x={-x+.20} z={doorZ} y={.16} w={.1} d={1.93} h={3.28} top="#fff" front="#e6ebe7" side="#f6f7f6"/>
    <circle cx={p(-x+.28,1.72,doorZ+.76)[0]} cy={p(-x+.28,1.72,doorZ+.76)[1]} r="3" fill="#9f9076"/>

@@ -15,24 +15,25 @@ const OFFICE_TRACKS=[
 ];
 // Birthday tune: Mildred J. Hill, Good-Morning to All, Song Stories for the Kindergarten (1893), public-domain score.
 const BIRTHDAY_TRACK={id:'birthday',name:'Happy Birthday!',file:'birthday-song.mp3?v=1',style:'Instrumental · M. J. Hill (1893)'};
-function OfficeMusic({birthdayController,birthdayActive}){
- const player=useRef(null),enabled=useRef(true),startRef=useRef(null),switchRef=useRef(null),version=useRef(0),birthday=useRef(false),[mode,setMode]=useState('ready'),[trackId,setTrackId]=useState(OFFICE_TRACKS[0].id);
+function OfficeMusic({birthdayController,birthdayActive,noteOpen}){
+ const player=useRef(null),enabled=useRef(true),startRef=useRef(null),switchRef=useRef(null),version=useRef(0),birthday=useRef(false),birthdayNoteOpen=useRef(false),[mode,setMode]=useState('ready'),[trackId,setTrackId]=useState(OFFICE_TRACKS[0].id);
  const track=birthdayActive?BIRTHDAY_TRACK:OFFICE_TRACKS.find(t=>t.id===trackId)||OFFICE_TRACKS[0];
  useEffect(()=>{let disposed=false;let initial=OFFICE_TRACKS[0];try{enabled.current=localStorage.getItem('office-jazz-muted')!=='yes';initial=OFFICE_TRACKS.find(t=>t.id===localStorage.getItem('office-jazz-track'))||initial;}catch{}
  setTrackId(initial.id);const audio=new Audio(new URL(initial.file,window.location.href).href);audio.loop=false;audio.volume=.38;audio.preload='auto';player.current=audio;if(!enabled.current)setMode('muted');
- const start=()=>{if(!enabled.current||disposed||document.hidden)return;const request=++version.current;audio.play().then(()=>{if(!disposed&&enabled.current&&request===version.current)setMode('playing')}).catch(()=>{if(!disposed&&enabled.current&&request===version.current)setMode('ready')})};startRef.current=start;
+ const start=()=>{if(!enabled.current||disposed||document.hidden||(birthday.current&&!birthdayNoteOpen.current))return;const request=++version.current;audio.play().then(()=>{if(!disposed&&enabled.current&&request===version.current)setMode('playing')}).catch(()=>{if(!disposed&&enabled.current&&request===version.current)setMode('ready')})};startRef.current=start;
  let current=initial.id;const switchTrack=next=>{if(!next||disposed)return;version.current++;audio.pause();audio.src=new URL(next.file,window.location.href).href;audio.load();current=next.id;setTrackId(next.id);try{localStorage.setItem('office-jazz-track',next.id)}catch{}if(enabled.current){setMode('ready');start()}else setMode('muted')};switchRef.current=switchTrack;
  let savedTime=0;
- const birthdayStart=()=>{if(disposed)return;version.current++;if(!birthday.current){savedTime=audio.currentTime;birthday.current=true;}audio.pause();audio.src=new URL(BIRTHDAY_TRACK.file,window.location.href).href;audio.load();audio.currentTime=0;setMode(enabled.current?'ready':'muted');start();};
- const birthdayStop=()=>{if(!birthday.current||disposed)return;version.current++;birthday.current=false;audio.pause();const saved=OFFICE_TRACKS.find(t=>t.id===current)||initial;audio.src=new URL(saved.file,window.location.href).href;audio.load();try{audio.currentTime=savedTime}catch{}setMode(enabled.current?'ready':'muted');start();};
- birthdayController.current={start:birthdayStart,stop:birthdayStop};
+ const birthdayStart=()=>{if(disposed)return;birthdayNoteOpen.current=true;if(!birthday.current){version.current++;savedTime=audio.currentTime;birthday.current=true;audio.pause();audio.loop=true;audio.src=new URL(BIRTHDAY_TRACK.file,window.location.href).href;audio.load();setMode(enabled.current?'ready':'muted');}start();};
+ const birthdayPause=()=>{if(disposed||!birthday.current)return;birthdayNoteOpen.current=false;version.current++;audio.pause();setMode(enabled.current?'ready':'muted');};
+ const birthdayStop=()=>{if(!birthday.current||disposed)return;version.current++;birthday.current=false;birthdayNoteOpen.current=false;audio.pause();audio.loop=false;const saved=OFFICE_TRACKS.find(t=>t.id===current)||initial;audio.src=new URL(saved.file,window.location.href).href;audio.load();try{audio.currentTime=savedTime}catch{}setMode(enabled.current?'ready':'muted');start();};
+ birthdayController.current={start:birthdayStart,pause:birthdayPause,stop:birthdayStop};
  const advance=()=>{if(birthday.current){setMode(enabled.current?'ready':'muted');return;}switchTrack(OFFICE_TRACKS[(OFFICE_TRACKS.findIndex(t=>t.id===current)+1)%OFFICE_TRACKS.length]);};audio.addEventListener('ended',advance);
  const unlock=e=>{if(birthday.current||e.target?.closest?.('.office-music-widget')||!audio.paused)return;start();};
- const visibility=()=>{if(document.hidden){version.current++;audio.pause();if(enabled.current)setMode('ready')}else if(!birthday.current||!audio.ended)start();};window.addEventListener('pointerdown',unlock);window.addEventListener('keydown',unlock);document.addEventListener('visibilitychange',visibility);start();
+ const visibility=()=>{if(document.hidden){version.current++;audio.pause();if(enabled.current)setMode('ready')}else start();};window.addEventListener('pointerdown',unlock);window.addEventListener('keydown',unlock);document.addEventListener('visibilitychange',visibility);start();
  return()=>{disposed=true;version.current++;audio.pause();audio.src='';audio.removeEventListener('ended',advance);birthdayController.current=null;player.current=null;startRef.current=null;switchRef.current=null;window.removeEventListener('pointerdown',unlock);window.removeEventListener('keydown',unlock);document.removeEventListener('visibilitychange',visibility)}},[]);
  const selectSong=e=>{if(birthday.current)return;const next=OFFICE_TRACKS.find(t=>t.id===e.target.value);if(next&&next.id!==trackId)switchRef.current?.(next)};
  const toggle=()=>{const audio=player.current;if(!audio)return;if(mode==='playing'){version.current++;enabled.current=false;audio.pause();setMode('muted');try{localStorage.setItem('office-jazz-muted','yes')}catch{}}else{enabled.current=true;try{localStorage.removeItem('office-jazz-muted')}catch{}startRef.current?.();}};
- return <div className="office-music-widget"><div className="office-music-row"><button className="office-music" onClick={toggle} aria-label={mode==='playing'?(birthdayActive?'Mute birthday music':'Mute jazz music'):(birthdayActive?'Play birthday music':'Play jazz music')} aria-pressed={mode==='playing'} title={birthdayActive?'Birthday music':mode==='playing'?'Mute Christmas jazz':'Play Christmas jazz'}>{birthdayActive?(mode==='playing'?'♫ Birthday on':mode==='muted'?'♪ Birthday muted':'♪ Play birthday'):mode==='playing'?'♫ Jazz on':mode==='muted'?'♪ Jazz muted':'♪ Play jazz'}</button>{!birthdayActive&&<select className="office-track-select" aria-label="Select Christmas jazz song" value={trackId} onChange={selectSong}>{OFFICE_TRACKS.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select>}</div><a className="office-music-credit" href={track.file} target="_blank" rel="noopener noreferrer" title={birthdayActive?'Public-domain melody, 1893 score':'Original jazz by Jonatan · '+track.name}>{track.name}<br/><span>{track.style}</span></a></div>;
+ return <div className="office-music-widget"><div className="office-music-row"><button className="office-music" onClick={toggle} disabled={birthdayActive&&!noteOpen} aria-label={birthdayActive&&!noteOpen?'Open a note to hear birthday music':mode==='playing'?(birthdayActive?'Mute birthday music':'Mute jazz music'):(birthdayActive?'Play birthday music':'Play jazz music')} aria-pressed={mode==='playing'} title={birthdayActive?'Birthday music':mode==='playing'?'Mute Christmas jazz':'Play Christmas jazz'}>{birthdayActive?(!noteOpen?'♪ Open a note':mode==='playing'?'♫ Birthday on':mode==='muted'?'♪ Birthday muted':'♪ Play birthday'):mode==='playing'?'♫ Jazz on':mode==='muted'?'♪ Jazz muted':'♪ Play jazz'}</button>{!birthdayActive&&<select className="office-track-select" aria-label="Select Christmas jazz song" value={trackId} onChange={selectSong}>{OFFICE_TRACKS.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select>}</div><a className="office-music-credit" href={track.file} target="_blank" rel="noopener noreferrer" title={birthdayActive?'Public-domain melody, 1893 score':'Original jazz by Jonatan · '+track.name}>{track.name}<br/><span>{track.style}</span></a></div>;
 }
 function TreeNoteReader({note,onClose,birthdayActive}){
  const ref=useRef(null);
@@ -56,6 +57,7 @@ export default function Page(){
  const [treeNote,setTreeNote]=useState(null),[rendererKind,setRendererKind]=useState('loading'),[birthdayActive,setBirthdayActive]=useState(false);const birthdayController=useRef(null);
  const onRendererChange=useCallback(kind=>{setRendererKind(kind);if(kind!=='3d')setVisitorPerspective(false)},[]);
  const openTreeNote=useCallback(id=>{const note=TREE_NOTES.find(n=>n.id===id);if(!note)return;visitorHeld.current.clear();birthdayController.current?.start();setBirthdayActive(true);setTreeNote(note)},[]);
+ const closeTreeNote=useCallback(()=>{visitorHeld.current.clear();birthdayController.current?.pause();setTreeNote(null)},[]);
  const onRoomChange=useCallback(location=>{if(location!=='white'){birthdayController.current?.stop();setBirthdayActive(false);setTreeNote(null);}},[]);
  const visitorMove=kind=>setVisitorCommand(c=>({id:c.id+1,kind}));
  const clearHeld=()=>visitorHeld.current.clear();
@@ -68,7 +70,7 @@ export default function Page(){
  const choose=id=>{setSelected(id);setMenu(true)};
  const fullscreen=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}};
  return <main className={'immersive-office '+(dark?'night':'day')+(menu?' menu-open':'')} suppressHydrationWarning>
-   <OfficeMusic birthdayController={birthdayController} birthdayActive={birthdayActive}/>
+   <OfficeMusic birthdayController={birthdayController} birthdayActive={birthdayActive} noteOpen={!!treeNote}/>
    <section className="scene-wrap immersive-scene" aria-label="Kyle’s Domain AI office">
      <OfficeScene agents={agents} connection={connection} selected={selected} onSelect={choose} dark={dark} command={command} meeting={meeting} visitorMode={visitorMode} visitorPerspective={visitorPerspective} visitorCommand={visitorCommand} visitorHeld={visitorHeld} onReadNote={openTreeNote} birthdayActive={birthdayActive} onRoomChange={onRoomChange} onRendererChange={onRendererChange}/>
      {!hasLive&&<div className="scene-notice"><span className="signal"/> {stateLabels[connection]} {error&&<span>{error}</span>} <span>Live status may be unavailable.</span></div>}
@@ -84,6 +86,6 @@ export default function Page(){
      <div className="zoom-controls"><button title="Zoom in" aria-label="Zoom in" onClick={()=>emit('in')}>＋</button><button title="Zoom out" aria-label="Zoom out" onClick={()=>emit('out')}>−</button><button title="Move view left" aria-label="Move view left" onClick={()=>emit('left')}>←</button><button title="Move view right" aria-label="Move view right" onClick={()=>emit('right')}>→</button><button title="Reset view" aria-label="Reset view" onClick={()=>emit('reset')}>↺</button><button title="Fullscreen" aria-label="Toggle fullscreen" onClick={fullscreen}>⛶</button></div>
      <div className="office-flyout-note">Last sync: {fmtStamp(lastSync)}<br/>Screens, idle activities and dialogue are illustrative. Status is live when connected.</div>
    </aside>}
-   {treeNote&&<TreeNoteReader note={treeNote} birthdayActive={birthdayActive} onClose={()=>{clearHeld();setTreeNote(null)}}/>}
+   {treeNote&&<TreeNoteReader note={treeNote} birthdayActive={birthdayActive} onClose={closeTreeNote}/>}
  </main>
 }
