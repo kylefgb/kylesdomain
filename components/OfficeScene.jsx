@@ -6,7 +6,7 @@ import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUt
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {TEAM,STATUS,isBusy,isAvailable,breakMotion,socialVisit,horseVisit,horseRoam,horseVisitorHold,releaseHorseVisitor,MEETING_SPOTS,DESK_STYLES,DESK_POSITIONS,BREAK_SPOTS,HOME_SEATS,navigate,breakActivity,PARTITION_X,GLASS_SECTIONS,MEETING_TABLE,MEETING_CHAIRS,manilaClock,idleDeskMotion,teamMeeting,GAME_SEATS,TV_POSITION,TRASH_SPOT,agentBreak,isSofaSeat,monitorYaw,navigationPeers,NAP_SPOT,VISITOR_SPAWN,visitorTick,consumeVisitorHeld,deskMonitorPower,loungeVisit,markTVActivity,TABLE_DROP,COFFEE_TABLE_DROP,HORSE_CENTER,HORSE_PET_SPOT,HORSE_PET_TARGET} from './team';
 import {createWhiteRoom} from './whiteRoom';
-import {TREE_NOTES} from './treeNotes';
+import {TREE_NOTES,BIRTHDAY_WISH} from './treeNotes';
 import OfficeFallback from './OfficeFallback';
 import {PAMASAHE_LOGO,LOGO_WIDTH,LOGO_HEIGHT} from './pamasaheLogo';
 import {createCityPortal} from './cityPortal';
@@ -823,10 +823,10 @@ function buildOffice(scene){
   return {horse,horseHead,horseLegs,treeGlow,wallStrings,surfaceAtlas,staticSaved,dividerGlass,glassPanes:panes.length,people,visitor,visitorFixtures,sky,cityPortal,room,loungeShade,lights,shades,hourHand,minuteHand,secondHand,wallBack,wallLeft,southWall,eastWall,wallDisplays,portraitMaterials,portraitLights,fridge,fridgeDoor,steam,waterFlow,trash,trashLid,tvCanvas,tvTex,tvLight};
 }
 
-export default function OfficeScene({agents,connection,selected,onSelect,dark,command,meeting,visitorMode,visitorPerspective,visitorCommand,visitorHeld,onReadNote,birthdayActive,onRoomChange,onRendererChange}){
+export default function OfficeScene({agents,connection,selected,onSelect,dark,command,meeting,visitorMode,visitorPerspective,visitorCommand,visitorHeld,onReadNote,birthdayActive,birthdayFinal,onRoomChange,onRendererChange}){
   const host=useRef(null),tags=useRef({}),world=useRef(null),visitorTag=useRef(null);
-  const latest=useRef({agents,connection,selected,onSelect,dark,meeting,visitorMode,visitorPerspective,visitorCommand,visitorHeld,onReadNote,birthdayActive,onRoomChange,onRendererChange});
-  latest.current={agents,connection,selected,onSelect,dark,meeting,visitorMode,visitorPerspective,visitorCommand,visitorHeld,onReadNote,birthdayActive,onRoomChange,onRendererChange};
+  const latest=useRef({agents,connection,selected,onSelect,dark,meeting,visitorMode,visitorPerspective,visitorCommand,visitorHeld,onReadNote,birthdayActive,birthdayFinal,onRoomChange,onRendererChange});
+  latest.current={agents,connection,selected,onSelect,dark,meeting,visitorMode,visitorPerspective,visitorCommand,visitorHeld,onReadNote,birthdayActive,birthdayFinal,onRoomChange,onRendererChange};
   const [failed,setFailed]=useState(false),[location,setLocation]=useState('office');
   useEffect(()=>{if(failed)onRendererChange?.('2d');},[failed,onRendererChange]);
   useEffect(()=>{
@@ -837,7 +837,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
       scene=new THREE.Scene();scene.background=new THREE.Color(0xf7faf8);scene.fog=new THREE.Fog(0xf7faf8,55,110);
       const cameraPosition=new THREE.Vector3(27,29,31),whiteCameraPosition=new THREE.Vector3(24,25,28);
       camera=new THREE.OrthographicCamera(-15,15,12,-12,.1,150);
-      const fpCamera=new THREE.PerspectiveCamera(65,1,.06,110);fpCamera.layers.enable(1);let fpActive=false,yaw=-Math.PI/2,pitch=0,lookDrag=null;const activeCamera=()=>fpActive?fpCamera:camera;
+      const fpCamera=new THREE.PerspectiveCamera(65,1,.06,110);fpCamera.layers.enable(1);let fpActive=false,yaw=-Math.PI/2,pitch=0,lookDrag=null,bobWeight=0;const activeCamera=()=>fpActive?fpCamera:camera;
       renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
       const maxDpr=Math.max(1,Math.min(window.devicePixelRatio||1,1.55)),minDpr=Math.min(maxDpr,window.devicePixelRatio>1?1.25:1);let renderDpr=maxDpr;renderer.setPixelRatio(renderDpr);renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;el.prepend(renderer.domElement);
       camera.position.copy(cameraPosition);camera.lookAt(0,1.5,0);
@@ -934,19 +934,19 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
       // Transfer only the visitor object into a separate scene. The office's
       // employee objects, navigation and reported statuses stay untouched.
       const direction=kind=>{if(fpActive){const f=[-Math.sin(yaw),-Math.cos(yaw)],right=[Math.cos(yaw),-Math.sin(yaw)];return kind==='up'?f:kind==='down'?[-f[0],-f[1]]:kind==='right'?right:[-right[0],-right[1]];}const vec=new THREE.Vector3();if(kind==='left'||kind==='right')vec.setFromMatrixColumn(camera.matrix,0).multiplyScalar(kind==='left'?-1:1);else camera.getWorldDirection(vec).multiplyScalar(kind==='down'?-1:1);vec.y=0;vec.normalize();return [vec.x,vec.z];};
-      function updateFirstPerson(nav){if(!fpActive||!nav)return;const eye=2.05-.55*(nav.seatAmount||0);fpCamera.position.set(nav.position[0],eye,nav.position[1]);fpCamera.rotation.set(pitch,yaw,0,'YXZ');fpCamera.updateMatrixWorld();renderer.domElement.dataset.visitorCameraPosition=fpCamera.position.toArray().map(n=>n.toFixed(3)).join(',');renderer.domElement.dataset.visitorCameraYaw=yaw.toFixed(4);}
-      function syncPerspective(shouldUse){if(fpActive===shouldUse)return;fpActive=shouldUse;controls.enabled=!fpActive;lookDrag=null;down=null;cacheValid=false;if(fpActive){yaw=Number.isFinite(visitorState.nav?.heading)?visitorState.nav.heading:-Math.PI/2;pitch=0;updateFirstPerson(visitorState.nav);}renderer.domElement.dataset.visitorView=fpActive?'first-person':'overview';}
+      function updateFirstPerson(nav,blend=1){if(!fpActive||!nav)return;const walking=!!nav.moving&&!nav.seated&&!reduced.matches;bobWeight=reduced.matches?0:THREE.MathUtils.lerp(bobWeight,walking?1:0,Math.min(1,blend*2));if(bobWeight<.005)bobWeight=0;const stride=nav.gait||0,sway=Math.sin(stride)*.035*bobWeight,bob=(Math.cos(stride*2)-1)*.048*bobWeight,roll=Math.sin(stride)*.009*bobWeight;const eye=2.05-.55*(nav.seatAmount||0)+bob;fpCamera.position.set(nav.position[0]+Math.cos(yaw)*sway,eye,nav.position[1]-Math.sin(yaw)*sway);fpCamera.rotation.set(pitch+Math.sin(stride*2)*.006*bobWeight,yaw,roll,'YXZ');renderer.domElement.dataset.visitorCameraBob=bob.toFixed(4);fpCamera.updateMatrixWorld();renderer.domElement.dataset.visitorCameraPosition=fpCamera.position.toArray().map(n=>n.toFixed(3)).join(',');renderer.domElement.dataset.visitorCameraYaw=yaw.toFixed(4);}
+      function syncPerspective(shouldUse){if(fpActive===shouldUse)return;fpActive=shouldUse;bobWeight=0;controls.enabled=!fpActive;lookDrag=null;down=null;cacheValid=false;if(fpActive){yaw=Number.isFinite(visitorState.nav?.heading)?visitorState.nav.heading:-Math.PI/2;pitch=0;updateFirstPerson(visitorState.nav);}renderer.domElement.dataset.visitorView=fpActive?'first-person':'overview';}
       renderer.domElement.dataset.visitorView='overview';
       function switchRoom(enter){
         if(enter===inWhite)return;
         inWhite=enter;const vp=sceneData.visitor;
-        if(enter){whiteRoom??=createWhiteRoom();officeView={position:camera.position.clone(),target:controls.target.clone(),zoom:camera.zoom};whiteRoom.root.add(vp.g);camera.position.copy(whiteCameraPosition);controls.target.set(0,1.75,0);camera.zoom=.98;if(fpActive){yaw=-Math.PI/2;pitch=0;}for(const tag of Object.values(tags.current))if(tag)tag.style.visibility='hidden';}
-        else{sceneData.room.add(vp.g);if(fpActive){yaw=-Math.PI/2;pitch=0;}if(officeView){camera.position.copy(officeView.position);controls.target.copy(officeView.target);camera.zoom=officeView.zoom;}else{camera.position.copy(cameraPosition);controls.target.set(0,1.7,0);camera.zoom=1;}}
+        if(enter){whiteRoom??=createWhiteRoom();officeView={position:camera.position.clone(),target:controls.target.clone(),zoom:camera.zoom};whiteRoom.root.add(vp.g);camera.position.copy(whiteCameraPosition);controls.target.set(0,1.75,0);camera.zoom=.98;if(fpActive){yaw=-Math.PI/2;pitch=0;bobWeight=0;}for(const tag of Object.values(tags.current))if(tag)tag.style.visibility='hidden';}
+        else{sceneData.room.add(vp.g);if(fpActive){yaw=-Math.PI/2;pitch=0;bobWeight=0;}if(officeView){camera.position.copy(officeView.position);controls.target.copy(officeView.target);camera.zoom=officeView.zoom;}else{camera.position.copy(cameraPosition);controls.target.set(0,1.7,0);camera.zoom=1;}}
         camera.updateProjectionMatrix();if(!fpActive)controls.update();camera.updateMatrixWorld();cacheValid=false;renderer.shadowMap.needsUpdate=true;
-        renderer.domElement.dataset.visitorLocation=enter?'white':'office';if(!enter)renderer.domElement.dataset.birthday='false';setLocation(enter?'white':'office');latest.current.onRoomChange?.(enter?'white':'office');
+        renderer.domElement.dataset.visitorLocation=enter?'white':'office';if(!enter){renderer.domElement.dataset.birthday='false';renderer.domElement.dataset.birthdayFinal='false';}setLocation(enter?'white':'office');latest.current.onRoomChange?.(enter?'white':'office');
       }
       function poseVisitor(visitorNav,t,blend){
-        const vp=sceneData.visitor;vp.g.visible=!!visitorNav&&!fpActive;updateFirstPerson(visitorNav);
+        const vp=sceneData.visitor;vp.g.visible=!!visitorNav&&!fpActive;updateFirstPerson(visitorNav,blend);
         if(visitorNav){vp.g.position.set(visitorNav.position[0],.16,visitorNav.position[1]);const angle=((visitorNav.face-vp.g.rotation.y+Math.PI*3)%(2*Math.PI))-Math.PI;vp.g.rotation.y+=angle*blend;
           const stride=reduced.matches?0:visitorNav.gait,sit=visitorNav.seatAmount||0,petVisitor=visitorNav.action==='horse';
           const floorHeight=-.29+(visitorNav.moving?Math.abs(Math.sin(stride))*.028:0);vp.body.position.y=THREE.MathUtils.lerp(floorHeight,visitorNav.sofaSeat?-.055:-.26,sit);vp.body.rotation.x=petVisitor?.065:0;
@@ -963,7 +963,7 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
         renderer.domElement.dataset.visitorMoving=String(!!visitorNav?.moving);
       }
       function renderWhite(nav){
-        lightField.update(false);const view=activeCamera();whiteRoom.setBirthday(!!latest.current.birthdayActive);renderer.domElement.dataset.birthday=String(!!latest.current.birthdayActive);whiteRoom.update(view,nav?.position,fpActive);renderer.autoClear=true;view.layers.set(0);renderer.render(whiteRoom.scene,view);view.layers.enable(1);
+        lightField.update(false);const view=activeCamera();whiteRoom.setBirthday(!!latest.current.birthdayActive,!!latest.current.birthdayFinal);renderer.domElement.dataset.birthday=String(!!latest.current.birthdayActive);renderer.domElement.dataset.birthdayFinal=String(!!latest.current.birthdayFinal);whiteRoom.update(view,nav?.position,fpActive);renderer.autoClear=true;view.layers.set(0);renderer.render(whiteRoom.scene,view);view.layers.enable(1);
       }
       function draw(ms){
         if(disposed)return;frame=requestAnimationFrame(draw);if(document.hidden){lastFrame.t=0;return;}const t=ms*.001;const elapsed=lastFrame.t?Math.max(0,t-lastFrame.t):.016;const dt=Math.min(.06,elapsed),visitorDt=Math.min(.20,elapsed);lastFrame.t=t;
@@ -1172,10 +1172,10 @@ export default function OfficeScene({agents,connection,selected,onSelect,dark,co
     controls.update();
   },[command]);
   const live=connection==='live';
-  if(failed)return <OfficeFallback {...{agents,connection,selected,onSelect,dark,command,meeting,visitorMode,visitorPerspective,visitorCommand,visitorHeld,onReadNote,birthdayActive,onRoomChange}}/>;
+  if(failed)return <OfficeFallback {...{agents,connection,selected,onSelect,dark,command,meeting,visitorMode,visitorPerspective,visitorCommand,visitorHeld,onReadNote,birthdayActive,birthdayFinal,onRoomChange}}/>;
   return <div ref={host} className="scene-container" data-visitor-location={location} role="group" aria-label={visitorMode&&visitorPerspective?'First-person visitor view of the office':'An isometric 3D office showing six AI teammate avatars and their reported statuses'}>
     {visitorMode&&visitorPerspective&&<span className="first-person-reticle" aria-hidden="true"/>}
-    {location==='white'&&<div className={"white-room-caption"+(birthdayActive?" birthday-caption":"")}><b>{birthdayActive?"HAPPY BIRTHDAY!":"THE WHITE ROOM"}</b><span>{birthdayActive?"A little celebration just for you.":"Tap a hanging note to read it."}</span><span>Walk through the return door to go back.</span><div className="tree-note-index" aria-label="Read a tree note">{TREE_NOTES.map((note,i)=><button key={note.id} style={{"--note-color":note.color}} aria-label={"Read note "+(i+1)+": "+note.title} title={note.title} onClick={()=>onReadNote(note.id)}>{i+1}</button>)}</div></div>}
+    {location==='white'&&<div className={"white-room-caption"+(birthdayActive?" birthday-caption":"")}><b>{birthdayFinal?BIRTHDAY_WISH:birthdayActive?"HAPPY BIRTHDAY!":"THE WHITE ROOM"}</b><span>{birthdayActive?"A little celebration just for you.":"Tap a hanging note to read it."}</span><span>Walk through the return door to go back.</span><div className="tree-note-index" aria-label="Read a tree note">{TREE_NOTES.map((note,i)=><button key={note.id} style={{"--note-color":note.color}} aria-label={"Read note "+(i+1)+": "+note.title} title={note.title} onClick={()=>onReadNote(note.id)}>{i+1}</button>)}</div></div>}
     {<div className="scene-labels">
       {visitorMode&&<div ref={visitorTag} className="scene-tag visitor-tag" style={{visibility:"hidden"}}>Visitor</div>}
       {agents.map(a=>{const s=live?a.status:'offline';const busy=isBusy(s);return <div key={a.agent_id} ref={e=>{tags.current[a.agent_id]=e}} className={`scene-tag ${busy?'busy':s==='offline'?'offline':''} ${selected===a.agent_id?'selected':''}`} style={{'--status':STATUS[s]?.color,visibility:'hidden'}}><span className="scene-speech" hidden/>{busy&&<i/>}{a.display_name} · {live?STATUS[s].label:'Unknown'}</div>})}

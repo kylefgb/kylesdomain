@@ -73,12 +73,13 @@ export function createWhiteRoom(){
     const ribbon=new THREE.Mesh(tubeGeo,material(0xb48b72));ribbon.position.set(bx,(by-.5+.38)/2,bz);ribbon.scale.y=by-.88;party.add(ribbon);
    }
  }
- // A small layered cake beside the trunk (not in the walking path).
- const cake=new THREE.Group();cake.position.set(1.06,.16,0);party.add(cake);
+ // A towering three-tier birthday cake, positioned beside the tree without hiding its notes.
+ const cake=new THREE.Group();cake.position.set(4.3,.16,-3.7);cake.scale.setScalar(3.35);cake.name='Grand birthday cake';party.add(cake);
  const round=(radius,height,yy,c)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,height,32),material(c));m.position.y=yy;cake.add(m);};
- round(.56,.09,.045,0xf1ce8d);round(.47,.32,.24,0xf3a8b9);round(.47,.055,.43,0xfff9e9);round(.32,.21,.565,0xe8d6fb);round(.32,.055,.696,0xfff9e9);
- for(let i=0;i<5;i++){const a=i*2*Math.PI/5,xx=Math.cos(a)*.21,zz=Math.sin(a)*.21;
-   box(cake,.037,.20,.037,xx,.81,zz,colors[i]);const flame=new THREE.Mesh(balloonGeo,new THREE.MeshBasicMaterial({color:0xffb433}));flame.scale.set(.037,.077,.037);flame.position.set(xx,.95,zz);cake.add(flame);
+ round(.56,.09,.045,0xf1ce8d);round(.47,.32,.24,0xf3a8b9);round(.47,.055,.43,0xfff9e9);round(.32,.21,.565,0xe8d6fb);round(.32,.055,.696,0xfff9e9);round(.215,.18,.81,0xd8b4f2);round(.215,.045,.924,0xfff9e9);
+ for(let i=0;i<24;i++){const a=i*Math.PI/12;const pearl=new THREE.Mesh(balloonGeo,material(0xffefc1));pearl.scale.setScalar(.031);pearl.position.set(.47*Math.cos(a),.40,.47*Math.sin(a));cake.add(pearl);}
+ for(let i=0;i<6;i++){const a=i*2*Math.PI/6,xx=Math.cos(a)*.14,zz=Math.sin(a)*.14;
+   box(cake,.028,.17,.028,xx,1.03,zz,colors[i%colors.length]);const flame=new THREE.Mesh(balloonGeo,new THREE.MeshBasicMaterial({color:0xffb433}));flame.scale.set(.026,.06,.026);flame.position.set(xx,1.16,zz);cake.add(flame);
  }
  // Bunting is high on each wall and leaves the doorway and notes unobstructed.
  const flagGeo=new THREE.BufferGeometry();flagGeo.setAttribute('position',new THREE.Float32BufferAttribute([-.25,0,0,.25,0,0,0,-.43,0],3));flagGeo.computeVertexNormals();
@@ -87,11 +88,11 @@ export function createWhiteRoom(){
  const bannerTex=new THREE.CanvasTexture(bannerCanvas);bannerTex.colorSpace=THREE.SRGBColorSpace;
  const wallDecor=(wall,xx,zz,rotation)=>{const g=new THREE.Group();g.position.set(xx,4.9,zz);g.rotation.y=rotation;wall.add(g);
    const banner=new THREE.Mesh(new THREE.PlaneGeometry(6,1.5),new THREE.MeshBasicMaterial({map:bannerTex,toneMapped:false}));banner.position.y=-.98;g.add(banner);
-   for(let i=0;i<15;i++){const flag=new THREE.Mesh(flagGeo,flagMaterials[i%colors.length]);flag.position.set((i-7)*.46,-.16-.38*(1-((i-7)/7)**2),.015);g.add(flag);}return g;};
+   for(let i=0;i<15;i++){const flag=new THREE.Mesh(flagGeo,flagMaterials[i%colors.length]);flag.position.set((i-7)*.46,.43-.22*(1-((i-7)/7)**2),.015);g.add(flag);}return g;};
  const wallParties=[wallDecor(north,0,-z+.14,0),wallDecor(east,x-.14,0,-Math.PI/2),wallDecor(south,0,z-.14,Math.PI)];
  wallParties.forEach(g=>g.visible=false);
- let celebrating=false;
- const setBirthday=active=>{if(celebrating===active)return;celebrating=active;party.visible=active;wallParties.forEach(g=>g.visible=active);scene.background.set(active?0x7854ab:0xf7f8f7);material(0xffffff).color.set(active?0xe5d4ff:0xffffff);material(0xfdfefd).color.set(active?0xc5a7ee:0xfdfefd);material(0xe1e5e3).color.set(active?0xa187d1:0xe1e5e3);material(0xe6e9e7).color.set(active?0xa78ad5:0xe6e9e7);material(0xf1f4f2).color.set(active?0xd4bdf6:0xf1f4f2);env.color.set(active?0xf3eaff:0xffffff);sun.color.set(active?0xfff8ff:0xffffff);};
+ let celebrating=false,finalShown=false;
+ const setBirthday=(active,final=false)=>{final=!!active&&!!final;if(finalShown!==final){finalShown=final;bctx.clearRect(0,0,1024,256);bctx.fillStyle='#fff2e4';bctx.fillRect(0,0,1024,256);bctx.strokeStyle='#e6b86f';bctx.lineWidth=10;bctx.strokeRect(10,10,1004,236);bctx.fillStyle='#684298';bctx.font=final?'bold 82px Georgia':'bold 100px Georgia';if(final){bctx.fillText('Happy Birthday,',512,107);bctx.fillText('Nueva Anya!',512,201);}else bctx.fillText('HAPPY BIRTHDAY!',512,161);bannerTex.needsUpdate=true;}if(celebrating===active)return;celebrating=active;party.visible=active;wallParties.forEach(g=>g.visible=active);scene.background.set(active?0x7854ab:0xf7f8f7);material(0xffffff).color.set(active?0xe5d4ff:0xffffff);material(0xfdfefd).color.set(active?0xc5a7ee:0xfdfefd);material(0xe1e5e3).color.set(active?0xa187d1:0xe1e5e3);material(0xe6e9e7).color.set(active?0xa78ad5:0xe6e9e7);material(0xf1f4f2).color.set(active?0xd4bdf6:0xf1f4f2);env.color.set(active?0xf3eaff:0xffffff);sun.color.set(active?0xfff8ff:0xffffff);};
  const update=(camera,pos,firstPerson=false)=>{west.visible=firstPerson||camera.position.x>=-1;east.visible=firstPerson||camera.position.x<-1;north.visible=firstPerson||camera.position.z>=-1;south.visible=firstPerson||camera.position.z<-1;ceiling.visible=firstPerson;if(pos)visitorShadow.position.set(pos[0],.165,pos[1]);visitorShadow.visible=!!pos&&!firstPerson;};
  return {scene,root,notes,update,setBirthday,dispose(){scene.traverse(o=>{if(o.isMesh){o.geometry?.dispose();o.material?.dispose();}});plaqueTex.dispose();bannerTex.dispose();shadowMap.dispose();noteTextures.forEach(t=>t.dispose());}};
 }
