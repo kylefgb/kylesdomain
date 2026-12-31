@@ -1,9 +1,10 @@
 'use client';
 import dynamic from 'next/dynamic';
-import {useState,useEffect,useRef} from 'react';
+import {useState,useEffect,useRef,useCallback} from 'react';
 import {useOffice} from '../components/useOffice';
 import {STATUS,isBusy} from '../components/team';
 import {installVisitorInput} from '../components/visitorInput';
+import {TREE_NOTES} from '../components/treeNotes';
 const OfficeScene=dynamic(()=>import('../components/OfficeScene'),{ssr:false,loading:()=> <div className="scene-loading"><span>✦</span> Opening the office…</div>});
 const fmtStamp=d=>d&&Number.isFinite(Date.parse(d))?new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:true}).format(new Date(d)):'Not reported';
 const OFFICE_TRACKS=[
@@ -27,15 +28,31 @@ function OfficeMusic(){
  const toggle=()=>{const audio=player.current;if(!audio)return;if(mode==='playing'){version.current++;enabled.current=false;audio.pause();setMode('muted');try{localStorage.setItem('office-jazz-muted','yes')}catch{}}else{enabled.current=true;try{localStorage.removeItem('office-jazz-muted')}catch{}startRef.current?.();}};
  return <div className="office-music-widget"><div className="office-music-row"><button className="office-music" onClick={toggle} aria-label={mode==='playing'?'Mute jazz music':'Play jazz music'} aria-pressed={mode==='playing'} title={mode==='playing'?'Mute Christmas jazz':'Play Christmas jazz'}>{mode==='playing'?'♫ Jazz on':mode==='muted'?'♪ Jazz muted':'♪ Play jazz'}</button><select className="office-track-select" aria-label="Select Christmas jazz song" value={trackId} onChange={selectSong}>{OFFICE_TRACKS.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></div><a className="office-music-credit" href={track.file} target="_blank" rel="noopener noreferrer" title={'Original jazz by Jonatan · '+track.name}>{track.name}<br/><span>{track.style}</span></a></div>;
 }
+function TreeNoteReader({note,onClose}){
+ const ref=useRef(null);
+ useEffect(()=>{const el=ref.current;if(el&&!el.open)el.showModal();return()=>{if(el?.open)el.close();}},[]);
+ const index=TREE_NOTES.indexOf(note)+1;
+ return <dialog ref={ref} className="tree-note-reader" aria-labelledby="note-title" aria-describedby="note-body" onCancel={e=>{e.preventDefault();onClose()}} onClick={e=>{if(e.target===e.currentTarget)onClose()}}>
+  <article className="tree-note-paper" style={{"--note-color":note.color}}>
+   <button className="tree-note-close" aria-label="Close note" onClick={onClose} autoFocus>×</button>
+   <span className="tree-note-kicker">THE WHITE ROOM · NOTE {index} OF {TREE_NOTES.length}</span>
+   <h2 id="note-title">{note.title}</h2><p id="note-body">{note.body}</p>
+   <button className="tree-note-return" onClick={onClose}>Return to the tree</button>
+  </article>
+ </dialog>;
+}
 export default function Page(){
  const {agents,connection,lastSync,error}=useOffice();
  const [selected,setSelected]=useState(null),[lighting,setLighting]=useState('auto'),[command,setCommand]=useState({kind:'reset',id:0}),[menu,setMenu]=useState(true),[meeting,setMeeting]=useState(null),[now,setNow]=useState(null);
  useEffect(()=>{setNow(new Date());const interval=setInterval(()=>setNow(new Date()),15000);return()=>clearInterval(interval)},[]);
- useEffect(()=>{const handler=e=>{if(e.key==='Escape'){setMenu(false);setSelected(null)}};window.addEventListener('keydown',handler);return()=>window.removeEventListener('keydown',handler)},[]);
+ useEffect(()=>{const handler=e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')){setMenu(false);setSelected(null)}};window.addEventListener('keydown',handler);return()=>window.removeEventListener('keydown',handler)},[]);
  const [visitorMode,setVisitorMode]=useState(true),[visitorPerspective,setVisitorPerspective]=useState(false),[visitorCommand,setVisitorCommand]=useState({id:0});const visitorHeld=useRef(new Map()),lastPadPointer=useRef(0);
+ const [treeNote,setTreeNote]=useState(null),[rendererKind,setRendererKind]=useState('loading');
+ const onRendererChange=useCallback(kind=>{setRendererKind(kind);if(kind!=='3d')setVisitorPerspective(false)},[]);
+ const openTreeNote=useCallback(id=>{visitorHeld.current.clear();setTreeNote(TREE_NOTES.find(n=>n.id===id)||null)},[]);
  const visitorMove=kind=>setVisitorCommand(c=>({id:c.id+1,kind}));
  const clearHeld=()=>visitorHeld.current.clear();
- useEffect(()=>{if(!visitorMode){clearHeld();return;}return installVisitorInput(visitorHeld.current,lastPadPointer);},[visitorMode]);
+ useEffect(()=>{if(!visitorMode||treeNote){clearHeld();return;}return installVisitorInput(visitorHeld.current,lastPadPointer);},[visitorMode,treeNote]);
  const active=agents.filter(a=>isBusy(a.status)).length,hasLive=connection==='live',agent=agents.find(a=>a.agent_id===selected);
  const stateLabels={live:'Live connection',connecting:'Connecting…',reconnecting:'Reconnecting',disconnected:'Disconnected',unconfigured:'Not connected'};
  const hour=now?Number(new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Manila',hour:'numeric',hourCycle:'h23'}).format(now)):12;
@@ -46,10 +63,10 @@ export default function Page(){
  return <main className={'immersive-office '+(dark?'night':'day')+(menu?' menu-open':'')} suppressHydrationWarning>
    <OfficeMusic/>
    <section className="scene-wrap immersive-scene" aria-label="Kyle’s Domain AI office">
-     <OfficeScene agents={agents} connection={connection} selected={selected} onSelect={choose} dark={dark} command={command} meeting={meeting} visitorMode={visitorMode} visitorPerspective={visitorPerspective} visitorCommand={visitorCommand} visitorHeld={visitorHeld}/>
+     <OfficeScene agents={agents} connection={connection} selected={selected} onSelect={choose} dark={dark} command={command} meeting={meeting} visitorMode={visitorMode} visitorPerspective={visitorPerspective} visitorCommand={visitorCommand} visitorHeld={visitorHeld} onReadNote={openTreeNote} onRendererChange={onRendererChange}/>
      {!hasLive&&<div className="scene-notice"><span className="signal"/> {stateLabels[connection]} {error&&<span>{error}</span>} <span>Live status may be unavailable.</span></div>}
    </section>
-   <div className="visitor-tools"><button className="dashboard-toggle" aria-label={menu?'Close dashboard':'Open dashboard'} aria-expanded={menu} onClick={()=>{setMenu(x=>!x);if(menu)setSelected(null)}}><span aria-hidden="true">▦</span> {menu?'Close Dashboard':'Dashboard'}</button><button className="visitor-toggle" aria-pressed={visitorMode} onClick={()=>{clearHeld();setVisitorMode(v=>!v);setVisitorPerspective(false)}}>{visitorMode?'Exit visitor':'▶ Play as visitor'}</button>{visitorMode&&<><button className="visitor-camera" aria-label="First-person camera" aria-pressed={visitorPerspective} onClick={()=>{clearHeld();setVisitorPerspective(v=>!v)}}>{visitorPerspective?"◈ Overview":"◉ First person"}</button><div className="visitor-help">{visitorPerspective?"WASD or D-pad to walk. Drag to look around; tap objects to interact. Walk through the entrance to visit the white room.":"Hold WASD, arrows or the D-pad to walk; release to stop. Walk through the entrance to visit the white room. Tap objects to interact."}</div><div className="visitor-pad" aria-label="Visitor movement">{[['up','↑'],['left','←'],['down','↓'],['right','→']].map(([k,label])=><button key={k} className={'visitor-dir '+k} aria-label={'Move visitor '+k} data-visitor-direction={k} onClick={e=>{if(e.detail===0&&Date.now()-lastPadPointer.current>450)visitorMove(k)}}>{label}</button>)}</div></>}</div>
+   <div className="visitor-tools"><button className="dashboard-toggle" aria-label={menu?'Close dashboard':'Open dashboard'} aria-expanded={menu} onClick={()=>{setMenu(x=>!x);if(menu)setSelected(null)}}><span aria-hidden="true">▦</span> {menu?'Close Dashboard':'Dashboard'}</button><button className="visitor-toggle" aria-pressed={visitorMode} onClick={()=>{clearHeld();setVisitorMode(v=>!v);setVisitorPerspective(false);setTreeNote(null)}}>{visitorMode?'Exit visitor':'▶ Play as visitor'}</button>{visitorMode&&<><button className="visitor-camera" aria-label="First-person camera" aria-pressed={visitorPerspective} disabled={rendererKind!=='3d'} title={rendererKind==='2d'?'First person requires a 3D-capable browser':undefined} onClick={()=>{clearHeld();setVisitorPerspective(v=>!v)}}>{rendererKind==='2d'?'◉ 3D view unavailable':visitorPerspective?"◈ Overview":"◉ First person"}</button><div className="visitor-help">{visitorPerspective?"WASD or D-pad to walk. Drag to look around; tap objects to interact. Walk through the entrance to visit the white room.":"Hold WASD, arrows or the D-pad to walk; release to stop. Walk through the entrance to visit the white room. Tap objects to interact."}</div><div className="visitor-pad" aria-label="Visitor movement">{[['up','↑'],['left','←'],['down','↓'],['right','→']].map(([k,label])=><button key={k} className={'visitor-dir '+k} aria-label={'Move visitor '+k} data-visitor-direction={k} onClick={e=>{if(e.detail===0&&Date.now()-lastPadPointer.current>450)visitorMove(k)}}>{label}</button>)}</div></>}</div>
    <button className="office-menu-button" aria-label={menu?'Close office controls':'Open office controls'} aria-expanded={menu} onClick={()=>{setMenu(x=>!x);if(menu)setSelected(null)}} title="Live status, team and view controls"><span className={hasLive?'signal live':'signal'}/><span>{stateLabels[connection]}</span><span className="office-menu-count">{hasLive?active+' working':'—'}</span><span aria-hidden="true">{menu?'×':'⋯'}</span></button>
    {menu&&<aside className="office-flyout" aria-label="Office controls">
      <div className="office-flyout-title"><strong>Team &amp; view</strong><button aria-label="Close panel" onClick={()=>{setMenu(false);setSelected(null)}}>×</button></div>
@@ -60,5 +77,6 @@ export default function Page(){
      <div className="zoom-controls"><button title="Zoom in" aria-label="Zoom in" onClick={()=>emit('in')}>＋</button><button title="Zoom out" aria-label="Zoom out" onClick={()=>emit('out')}>−</button><button title="Move view left" aria-label="Move view left" onClick={()=>emit('left')}>←</button><button title="Move view right" aria-label="Move view right" onClick={()=>emit('right')}>→</button><button title="Reset view" aria-label="Reset view" onClick={()=>emit('reset')}>↺</button><button title="Fullscreen" aria-label="Toggle fullscreen" onClick={fullscreen}>⛶</button></div>
      <div className="office-flyout-note">Last sync: {fmtStamp(lastSync)}<br/>Screens, idle activities and dialogue are illustrative. Status is live when connected.</div>
    </aside>}
+   {treeNote&&<TreeNoteReader note={treeNote} onClose={()=>{clearHeld();setTreeNote(null)}}/>}
  </main>
 }

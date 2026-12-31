@@ -197,3 +197,25 @@ html,body{height:100%;margin:0;overflow:hidden;background:#f7faf8}
 .first-person-reticle{position:absolute;z-index:3;left:50%;top:50%;width:9px;height:9px;transform:translate(-50%,-50%);border:1px solid #f4f9f4;border-radius:50%;box-shadow:0 0 2px #2c3e36,0 0 3px #2c3e36;pointer-events:none;}
 .first-person-fallback-note{position:absolute;top:22px;left:50%;transform:translateX(-50%);z-index:3;background:#263f35e8;color:#f7f0da;font-size:11px;border-radius:8px;padding:7px 10px;pointer-events:none;}
 @media(max-width:640px){.visitor-camera{min-height:39px;padding:7px 8px;font-size:11px}}
+
+/* Notes are real scene objects; the numbered index offers larger keyboard and
+   touch targets in either renderer, especially at a distance from the tree. */
+.tree-note-index{pointer-events:auto;display:flex;justify-content:center;gap:6px;margin-top:3px}
+.tree-note-index button{width:38px;height:38px;min-width:38px;padding:0;border:1px solid #ac9a7d;border-radius:7px;background:var(--note-color);color:#675b43;font:700 16px Georgia,serif;cursor:pointer;touch-action:manipulation;box-shadow:0 2px 3px #4955481a}
+.tree-note-index button:hover,.tree-note-index button:focus-visible{outline:2px solid #6d9279;outline-offset:2px}
+.hanging-note-svg{cursor:pointer;outline:none}
+.hanging-note-svg:focus-visible rect,.hanging-note-svg:hover rect{stroke:#416e51;stroke-width:2}
+.visitor-camera:disabled{opacity:.8;cursor:default}
+.tree-note-reader{padding:0;border:0;border-radius:17px;background:transparent;max-width:min(420px,calc(100vw - 30px));width:100%;max-height:calc(100dvh - 36px);overflow:auto;color:#4b493e;box-shadow:0 20px 80px #172e2a45}
+.tree-note-reader::backdrop{background:#172f2b90;backdrop-filter:blur(4px)}
+.tree-note-paper{position:relative;background:var(--note-color);padding:46px 30px 27px;border:1px solid #ad9c8270;border-radius:17px;text-align:center;min-height:240px;isolation:isolate}
+.tree-note-paper:before{content:'';position:absolute;top:13px;left:50%;width:8px;height:8px;background:#a09071;border-radius:50%;box-shadow:inset 0 1px 3px #66583e80;transform:translateX(-50%)}
+.tree-note-kicker{font-size:10px;font-weight:750;letter-spacing:1.8px;color:#6c695b}
+.tree-note-paper h2{font:500 34px/1.15 Georgia,serif;margin:16px 0;color:#4e5745}
+.tree-note-paper p{font:18px/1.65 Georgia,serif;max-width:32ch;margin:0 auto 25px}
+.tree-note-close,.tree-note-return{background:#3b594b;color:#fffdf3;min-height:44px;border-radius:10px;font-weight:700;touch-action:manipulation;cursor:pointer}
+.tree-note-close{position:absolute;right:10px;top:10px;width:44px;padding:0;font-size:24px;background:transparent;color:#675c46}
+.tree-note-close:hover{background:#ffffff66}
+.tree-note-return{padding:10px 17px;border:1px solid #52735b}
+.tree-note-reader button:focus-visible{outline:2px solid #607a5f;outline-offset:3px}
+@media(max-width:640px){.tree-note-index{gap:5px}.tree-note-index button{width:44px;height:44px;min-width:44px}.tree-note-paper{padding:44px 22px 25px}.tree-note-paper h2{font-size:30px}.tree-note-paper p{font-size:17px}.white-room-caption{white-space:normal}}
