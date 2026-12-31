@@ -229,3 +229,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:#f7faf8}
 .birthday-reader .tree-note-paper{border:2px solid #e2ad65;box-shadow:inset 0 0 60px #fff5e455}
 .birthday-reader .tree-note-kicker{color:#684298}
 .birthday-reader .tree-note-return{background:#7951ac;border-color:#60368f}
+
+/* Finale is a non-interactive overlay shared by 3D and fallback rooms. */
+.birthday-fireworks{position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:none;visibility:hidden;display:block}
+.birthday-fireworks[data-fireworks-active="true"]{visibility:visible}

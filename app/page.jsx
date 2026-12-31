@@ -5,6 +5,7 @@ import {useOffice} from '../components/useOffice';
 import {STATUS,isBusy} from '../components/team';
 import {installVisitorInput} from '../components/visitorInput';
 import {TREE_NOTES} from '../components/treeNotes';
+import BirthdayFireworks from '../components/BirthdayFireworks';
 const OfficeScene=dynamic(()=>import('../components/OfficeScene'),{ssr:false,loading:()=> <div className="scene-loading"><span>✦</span> Opening the office…</div>});
 const fmtStamp=d=>d&&Number.isFinite(Date.parse(d))?new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:true}).format(new Date(d)):'Not reported';
 const OFFICE_TRACKS=[
@@ -53,11 +54,11 @@ export default function Page(){
  useEffect(()=>{setNow(new Date());const interval=setInterval(()=>setNow(new Date()),15000);return()=>clearInterval(interval)},[]);
  useEffect(()=>{const handler=e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')){setMenu(false);setSelected(null)}};window.addEventListener('keydown',handler);return()=>window.removeEventListener('keydown',handler)},[]);
  const [visitorMode,setVisitorMode]=useState(true),[visitorPerspective,setVisitorPerspective]=useState(false),[visitorCommand,setVisitorCommand]=useState({id:0});const visitorHeld=useRef(new Map()),lastPadPointer=useRef(0);
- const [treeNote,setTreeNote]=useState(null),[rendererKind,setRendererKind]=useState('loading'),[birthdayActive,setBirthdayActive]=useState(false),[birthdayFinal,setBirthdayFinal]=useState(false);const birthdayController=useRef(null);
+ const [treeNote,setTreeNote]=useState(null),[rendererKind,setRendererKind]=useState('loading'),[birthdayActive,setBirthdayActive]=useState(false),[birthdayFinal,setBirthdayFinal]=useState(false);const birthdayController=useRef(null),fireworksController=useRef(null);
  const onRendererChange=useCallback(kind=>{setRendererKind(kind);if(kind!=='3d')setVisitorPerspective(false)},[]);
  const openTreeNote=useCallback(id=>{const note=TREE_NOTES.find(n=>n.id===id);if(!note)return;visitorHeld.current.clear();birthdayController.current?.start();setBirthdayActive(true);if(note.id==='letter-6')setBirthdayFinal(true);setTreeNote(note)},[]);
- const closeTreeNote=useCallback(()=>{visitorHeld.current.clear();setTreeNote(null)},[]);
- const onRoomChange=useCallback(location=>{if(location!=='white'){birthdayController.current?.stop();setBirthdayActive(false);setBirthdayFinal(false);setTreeNote(null);}},[]);
+ const closeTreeNote=useCallback(()=>{visitorHeld.current.clear();if(treeNote?.id==='letter-6')fireworksController.current?.start();setTreeNote(null)},[treeNote]);
+ const onRoomChange=useCallback(location=>{if(location!=='white'){fireworksController.current?.stop();birthdayController.current?.stop();setBirthdayActive(false);setBirthdayFinal(false);setTreeNote(null);}},[]);
  const visitorMove=kind=>setVisitorCommand(c=>({id:c.id+1,kind}));
  const clearHeld=()=>visitorHeld.current.clear();
  useEffect(()=>{if(!visitorMode||treeNote){clearHeld();return;}return installVisitorInput(visitorHeld.current,lastPadPointer);},[visitorMode,treeNote]);
@@ -74,6 +75,7 @@ export default function Page(){
      <OfficeScene agents={agents} connection={connection} selected={selected} onSelect={choose} dark={dark} command={command} meeting={meeting} visitorMode={visitorMode} visitorPerspective={visitorPerspective} visitorCommand={visitorCommand} visitorHeld={visitorHeld} onReadNote={openTreeNote} birthdayActive={birthdayActive} birthdayFinal={birthdayFinal} onRoomChange={onRoomChange} onRendererChange={onRendererChange}/>
      {!hasLive&&<div className="scene-notice"><span className="signal"/> {stateLabels[connection]} {error&&<span>{error}</span>} <span>Live status may be unavailable.</span></div>}
    </section>
+   <BirthdayFireworks controller={fireworksController}/>
    <div className="visitor-tools"><button className="dashboard-toggle" aria-label={menu?'Close dashboard':'Open dashboard'} aria-expanded={menu} onClick={()=>{setMenu(x=>!x);if(menu)setSelected(null)}}><span aria-hidden="true">▦</span> {menu?'Close Dashboard':'Dashboard'}</button><button className="visitor-toggle" aria-pressed={visitorMode} onClick={()=>{clearHeld();setVisitorMode(v=>!v);setVisitorPerspective(false);setTreeNote(null);onRoomChange('office')}}>{visitorMode?'Exit visitor':'▶ Play as visitor'}</button>{visitorMode&&<><button className="visitor-camera" aria-label="First-person camera" aria-pressed={visitorPerspective} disabled={rendererKind!=='3d'} title={rendererKind==='2d'?'First person requires a 3D-capable browser':undefined} onClick={()=>{clearHeld();setVisitorPerspective(v=>!v)}}>{rendererKind==='2d'?'◉ 3D view unavailable':visitorPerspective?"◈ Overview":"◉ First person"}</button><div className="visitor-help">{visitorPerspective?"WASD or D-pad to walk. Drag to look around; tap objects to interact. Walk through the entrance to visit the white room.":"Hold WASD, arrows or the D-pad to walk; release to stop. Walk through the entrance to visit the white room. Tap objects to interact."}</div><div className="visitor-pad" aria-label="Visitor movement">{[['up','↑'],['left','←'],['down','↓'],['right','→']].map(([k,label])=><button key={k} className={'visitor-dir '+k} aria-label={'Move visitor '+k} data-visitor-direction={k} onClick={e=>{if(e.detail===0&&Date.now()-lastPadPointer.current>450)visitorMove(k)}}>{label}</button>)}</div></>}</div>
    <button className="office-menu-button" aria-label={menu?'Close office controls':'Open office controls'} aria-expanded={menu} onClick={()=>{setMenu(x=>!x);if(menu)setSelected(null)}} title="Live status, team and view controls"><span className={hasLive?'signal live':'signal'}/><span>{stateLabels[connection]}</span><span className="office-menu-count">{hasLive?active+' working':'—'}</span><span aria-hidden="true">{menu?'×':'⋯'}</span></button>
    {menu&&<aside className="office-flyout" aria-label="Office controls">
